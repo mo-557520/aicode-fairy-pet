@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "enum": ["gem", "sakura", "celadon", "amber", "mono"],
+      "description": "配色 id：gem 宝石蓝、sakura 樱粉、celadon 青瓷、amber 琥珀金、mono 灰白"
+    }
+  },
+  "required": ["name"],
+  "additionalProperties": false
+}

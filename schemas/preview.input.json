@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "seconds": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 120,
+      "description": "工作态持续秒数，默认 30"
+    }
+  },
+  "additionalProperties": false
+}

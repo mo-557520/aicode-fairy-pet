@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fairy 设置</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f7fb;
+        --card: #ffffff;
+        --text: #1b2230;
+        --muted: #6b7280;
+        --line: rgba(120, 135, 170, 0.28);
+        --accent: #3f74e0;
+        --field: rgba(63, 116, 224, 0.08);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #14161c;
+          --card: #1c2029;
+          --text: #e7ebf3;
+          --muted: #98a1b2;
+          --line: rgba(150, 165, 200, 0.22);
+          --accent: #7aa3ff;
+          --field: rgba(122, 163, 255, 0.12);
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      body {
+        margin: 0;
+        padding: 14px 14px 40px;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 system-ui, -apple-system, "PingFang SC", sans-serif;
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 600;
+      }
+
+      .saved {
+        font-size: 12px;
+        color: var(--muted);
+        min-height: 18px;
+      }
+
+      .saved.on {
+        color: var(--accent);
+      }
+
+      details.group {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        margin-bottom: 10px;
+        overflow: hidden;
+      }
+
+      details.group > summary {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 48px;
+        padding: 10px 14px;
+        cursor: pointer;
+        list-style: none;
+      }
+
+      details.group > summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .group-title {
+        flex: 0 0 auto;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .group-desc {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 12px;
+        color: var(--muted);
+        text-align: right;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .group-arrow {
+        flex: 0 0 auto;
+        width: 7px;
+        height: 7px;
+        border-right: 1.5px solid var(--muted);
+        border-bottom: 1.5px solid var(--muted);
+        transform: rotate(45deg);
+        transition: transform 0.15s ease;
+      }
+
+      details.group[open] > summary .group-arrow {
+        transform: rotate(-135deg);
+      }
+
+      .group-body {
+        padding: 0 14px 12px;
+      }
+
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .row:first-of-type {
+        border-top: 0;
+      }
+
+      .row > .label {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .row .hint {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .value {
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+        font-size: 12px;
+        min-width: 46px;
+        text-align: right;
+      }
+
+      input[type="range"] {
+        width: 118px;
+        accent-color: var(--accent);
+      }
+
+      #size-pct {
+        width: 76px;
+      }
+
+      #size-pct-value {
+        flex: 0 0 auto;
+        min-width: 56px;
+        font-size: 11px;
+        line-height: 1.35;
+        text-align: right;
+        white-space: pre;
+      }
+
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 6px 8px;
+      }
+
+      select {
+        max-width: 160px;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 132px;
+        resize: vertical;
+        line-height: 1.55;
+      }
+
+      input[type="text"] {
+        flex: 1 1 auto;
+        min-width: 0;
+        font: inherit;
+        font-size: 13px;
+        padding: 6px 9px;
+        color: inherit;
+        background: var(--field, transparent);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+      }
+
+      .row .action {
+        margin-top: 0;
+        padding: 7px 14px;
+      }
+
+      input[type="checkbox"] {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--accent);
+      }
+
+      .palettes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 4px 0 8px;
+      }
+
+      .palettes button {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 11px;
+        font: inherit;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+
+      .palettes button[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--field);
+      }
+
+      .palettes .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+      }
+
+      #line-sets details {
+        border-top: 1px solid var(--line);
+        padding: 8px 0;
+      }
+
+      #line-sets details:first-child {
+        border-top: 0;
+      }
+
+      #line-sets summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        cursor: pointer;
+        font-size: 13px;
+        padding: 4px 0;
+      }
+
+      #line-sets textarea {
+        margin-top: 6px;
+        min-height: 120px;
+      }
+
+      .line-reset {
+        flex: 0 0 auto;
+        font-size: 12px;
+        padding: 3px 8px;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+
+      .diag {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 6px 10px;
+        font-size: 12.5px;
+      }
+
+      .diag dt {
+        color: var(--muted);
+      }
+
+      .diag dd {
+        margin: 0;
+        word-break: break-all;
+      }
+
+      button.action {
+        margin-top: 10px;
+        padding: 8px 14px;
+        font: inherit;
+        color: var(--text);
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+
+      .empty {
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .group-reset {
+        display: block;
+        width: 100%;
+        margin-top: 12px;
+      }
+
+      button.action.danger-armed {
+        color: #fff;
+        background: #c8342f;
+        border-color: #c8342f;
+      }
+
+      /* 确认文案比默认文案长，锁住宽度避免按钮换行位移导致第二次点空 */
+      #btn-reset {
+        min-width: 214px;
+        white-space: nowrap;
+      }
+
+      .line-group-title {
+        margin: 16px 0 6px;
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--text);
+      }
+
+      .line-list {
+        max-height: 300px;
+        overflow-y: auto;
+        padding-right: 2px;
+      }
+
+      .line-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 0;
+        border-bottom: 1px dashed var(--line);
+      }
+
+      .line-item:last-child {
+        border-bottom: 0;
+      }
+
+      .line-no {
+        flex: 0 0 20px;
+        font-size: 11px;
+        color: var(--muted);
+        text-align: right;
+      }
+
+      .tool-no {
+        flex: 0 0 118px;
+        font-size: 12px;
+        text-align: left;
+      }
+
+      .line-item input[type="text"] {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .line-del {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        font-size: 15px;
+        line-height: 1;
+        color: var(--muted);
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+
+      .search {
+        margin-top: 18px;
+        padding: 14px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+      }
+
+      .search h2 {
+        margin: 0 0 8px;
+        font-size: 14px;
+      }
+
+      #settings-search {
+        width: 100%;
+        font: inherit;
+        padding: 8px 10px;
+        color: inherit;
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+
+      .search-results {
+        margin-top: 8px;
+      }
+
+      .search-item {
+        display: block;
+        width: 100%;
+        margin-top: 6px;
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 13px;
+        text-align: left;
+        color: inherit;
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+      }
+
+      .search-item .search-group {
+        margin-right: 6px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .search-empty {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .is-target {
+        animation: target-flash 1.6s ease;
+      }
+
+      @keyframes target-flash {
+        0%, 100% {
+          background: transparent;
+        }
+        15%, 55% {
+          background: var(--field);
+        }
+      }
+    </style>
+    <script src="/__aicode/aicode.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Fairy 桌宠</h1>
+      <span class="saved" id="saved"></span>
+    </header>
+
+    <section class="search">
+      <h2>搜索设置</h2>
+      <input type="search" id="settings-search" placeholder="输入关键词，例如：字号 / 睡觉 / 贴边" autocomplete="off" />
+      <div class="search-results" id="search-results">
+        <div class="search-empty">输入关键词定位到对应分类里的设置项。</div>
+      </div>
+    </section>
+
+    <details class="group" open>
+      <summary>
+        <span class="group-title">显示</span>
+        <span class="group-desc">启用 · 显示时机 · 尺寸</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="row">
+          <div class="label">启用悬浮窗<span class="hint">关闭后桌宠窗口会被移除</span></div>
+          <input type="checkbox" id="en-enabled" />
+        </div>
+        <div class="row">
+          <div class="label">显示时机</div>
+          <select id="vis-policy">
+            <option value="always">始终显示</option>
+            <option value="foreground">仅 App 前台</option>
+            <option value="background">仅 App 后台</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label">尺寸<span class="hint">相对基准 204 × 196 缩放，越小越不挡内容</span></div>
+          <input type="range" id="size-pct" min="35" max="130" step="5" />
+          <span class="value" id="size-pct-value"></span>
+        </div>
+        <button type="button" class="action group-reset" data-reset="display">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">外观</span>
+        <span class="group-desc">配色 · 浮动 · 倾斜</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="palettes" id="palettes"></div>
+        <div class="row">
+          <div class="label">浮动幅度</div>
+          <input type="range" id="bob-px" min="0" max="16" step="1" />
+          <span class="value" id="bob-px-value"></span>
+        </div>
+        <div class="row">
+          <div class="label">浮动周期</div>
+          <input type="range" id="bob-sec" min="1" max="8" step="0.2" />
+          <span class="value" id="bob-sec-value"></span>
+        </div>
+        <div class="row">
+          <div class="label">倾斜角</div>
+          <input type="range" id="tilt" min="-12" max="12" step="1" />
+          <span class="value" id="tilt-value"></span>
+        </div>
+        <button type="button" class="action group-reset" data-reset="appearance">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">气泡</span>
+        <span class="group-desc">大小 · 字号 · 自动高度</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="row">
+          <div class="label">气泡大小</div>
+          <input type="range" id="bubble-size" min="70" max="130" step="5" />
+          <span class="value" id="bubble-size-value"></span>
+        </div>
+        <div class="row">
+          <div class="label">台词字号</div>
+          <input type="range" id="bubble-font" min="8" max="18" step="0.5" />
+          <span class="value" id="bubble-font-value"></span>
+        </div>
+        <div class="hint">气泡高度按台词行数自动调整；字号是缩放前的基准值，实际显示还会乘气泡大小。</div>
+        <button type="button" class="action group-reset" data-reset="bubble">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">行为</span>
+        <span class="group-desc">眨眼 · 点击说话 · 状态 · 惯性 · 贴边</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="row">
+          <div class="label">眨眼间隔</div>
+          <input type="range" id="blink-sec" min="2" max="20" step="0.2" />
+          <span class="value" id="blink-sec-value"></span>
+        </div>
+        <div class="row">
+          <div class="label">间隔抖动</div>
+          <input type="range" id="blink-jitter" min="0" max="80" step="5" />
+          <span class="value" id="blink-jitter-value"></span>
+        </div>
+        <div class="row">
+          <div class="label">连眨概率</div>
+          <input type="range" id="blink-double" min="0" max="60" step="1" />
+          <span class="value" id="blink-double-value"></span>
+        </div>
+        <div class="row">
+          <div class="label">单击说话</div>
+          <input type="checkbox" id="click-speak" />
+        </div>
+        <div class="row">
+          <div class="label">AI 工作时显示状态<span class="hint">思考、工具、完成等场景各有一组台词</span></div>
+          <input type="checkbox" id="status-bubble" />
+        </div>
+        <div class="row">
+          <div class="label">回到前台时问候</div>
+          <input type="checkbox" id="greet-enabled" />
+        </div>
+        <div class="row">
+          <div class="label">惯性甩出<span class="hint">快速甩动后继续滑行、撞边反弹；关闭后松手即停</span></div>
+          <input type="checkbox" id="fling-enabled" />
+        </div>
+        <div class="row">
+          <div class="label">贴边半掩<span class="hint">贴边一段时间后缩出一半，点击或拖动恢复</span></div>
+          <input type="checkbox" id="edge-hide" />
+        </div>
+        <button type="button" class="action group-reset" data-reset="behavior">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">睡眠与碎碎念</span>
+        <span class="group-desc">碎碎念 · 入睡时长</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="row">
+          <div class="label">碎碎念<span class="hint">闲置时每隔一段时间自己说一句</span></div>
+          <input type="checkbox" id="whisper-enabled" />
+        </div>
+        <div class="row">
+          <div class="label">碎碎念间隔</div>
+          <select id="whisper-sec">
+            <option value="1">1 秒</option>
+            <option value="5">5 秒</option>
+            <option value="10">10 秒</option>
+            <option value="30">30 秒</option>
+            <option value="60">1 分钟</option>
+          </select>
+        </div>
+        <div class="row">
+          <div class="label">闲置后睡觉<span class="hint">闭眼、变暗、停摆；点一下或拖动唤醒</span></div>
+          <input type="checkbox" id="sleep-enabled" />
+        </div>
+        <div class="row">
+          <div class="label">入睡闲置时长<span class="hint">30 秒到 30 分钟，滑动选择</span></div>
+          <input type="range" id="sleep-min" min="0" max="8" step="1" />
+          <span class="value" id="sleep-min-value"></span>
+        </div>
+        <button type="button" class="action group-reset" data-reset="sleep">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">台词库</span>
+        <span class="group-desc">分组浏览 · 逐句编辑</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="hint" style="margin-bottom: 8px">
+          台词按场景分组，改动即时保存。状态类只取第一句，支持 {elapsed} 耗时、{count} 次数、{action} 工具动作、{error} 错误描述。工具动作在最后单独分组，可逐条改名。
+        </div>
+        <div id="line-sets"></div>
+        <button type="button" class="action group-reset" data-reset="lines">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">工作态</span>
+        <span class="group-desc">半睁眼 · 扫描光 · 余韵</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="row">
+          <div class="label">AI 工作时半睁眼</div>
+          <input type="checkbox" id="half-eye" />
+        </div>
+        <div class="row">
+          <div class="label">扫描光</div>
+          <input type="checkbox" id="scan" />
+        </div>
+        <div class="row">
+          <div class="label">结束余韵</div>
+          <input type="range" id="hold-ms" min="0" max="6000" step="100" />
+          <span class="value" id="hold-ms-value"></span>
+        </div>
+        <button type="button" class="action group-reset" data-reset="work">重置本组</button>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">性能</span>
+        <span class="group-desc">噪点 · 发光 · 花屏</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <div class="row">
+          <div class="label">噪点颗粒<span class="hint">关闭可省电</span></div>
+          <input type="checkbox" id="perf-grain" />
+        </div>
+        <div class="row">
+          <div class="label">外发光</div>
+          <input type="checkbox" id="perf-glow" />
+        </div>
+        <div class="row">
+          <div class="label">待机花屏</div>
+          <input type="checkbox" id="perf-glitch" />
+        </div>
+      </div>
+    </details>
+
+    <details class="group">
+      <summary>
+        <span class="group-title">授权与诊断</span>
+        <span class="group-desc">状态 · 刷新 · 重建 · 全部重置</span>
+        <span class="group-arrow"></span>
+      </summary>
+      <div class="group-body">
+        <dl class="diag">
+          <dt>窗口</dt>
+          <dd id="diag-overlay">—</dd>
+          <dt>视口尺寸</dt>
+          <dd id="diag-metrics">—</dd>
+          <dt>目标尺寸</dt>
+          <dd id="diag-target">—</dd>
+          <dt>本体位置</dt>
+          <dd id="diag-pos">—</dd>
+          <dt>重置</dt>
+          <dd id="diag-reset-hint">除授权外的全部设置恢复默认，二次确认后生效</dd>
+          <dt>最近错误</dt>
+          <dd id="diag-error">—</dd>
+        </dl>
+        <button type="button" class="action" id="btn-recreate">重建悬浮窗</button>
+        <button type="button" class="action" id="btn-refresh">刷新状态</button>
+        <button type="button" class="action" id="btn-reset">重置全部数据</button>
+      </div>
+    </details>
+
+    <script src="./config.js"></script>
+  </body>
+</html>

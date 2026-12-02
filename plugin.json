@@ -1,0 +1,194 @@
+{
+  "manifestVersion": 1,
+  "id": "wxichen.dsh-fairy",
+  "name": {
+    "default": "Fairy Pet",
+    "zh-CN": "Fairy 桌宠"
+  },
+  "version": "0.12.2",
+  "publisher": "wxichen",
+  "repository": "https://github.com/SPECIALLOVE96/Fairy",
+  "description": {
+    "default": "A floating fairy pet ported from dsh-pet-fairy: a hand-drawn eye that blinks, glances around and turns drowsy while AiCode is working, with palette switching and AI tools.",
+    "zh-CN": "从 dsh-pet-fairy 移植的悬浮桌宠：手绘眼睛会眨眼、张望，AiCode 工作时半睁眼并带扫描光；支持五套配色、贴边吸附与 AI 工具控制。"
+  },
+  "license": "MIT",
+  "icon": "icons/icon.png",
+  "engines": {
+    "pluginApi": "^1.0.0"
+  },
+  "runtime": {
+    "type": "javascript",
+    "entry": "dist/main.js",
+    "resident": true
+  },
+  "contributes": {
+    "configPage": "pages/config.html",
+    "backup": {
+      "purpose": "把桌宠设置与分类台词随备份导出/还原"
+    },
+    "overlay": {
+      "purpose": "显示 Fairy 桌宠：AI 工作状态、配色与气泡台词",
+      "surfaces": [
+        {
+          "id": "pet",
+          "page": "pages/pet.html",
+          "width": 112,
+          "height": 108,
+          "draggable": true,
+          "snap": "none"
+        },
+        {
+          "id": "bubble",
+          "page": "pages/bubble.html",
+          "width": 109,
+          "height": 66,
+          "draggable": true,
+          "snap": "none"
+        },
+        {
+          "id": "chat",
+          "page": "pages/chat.html",
+          "width": 300,
+          "height": 300,
+          "draggable": true,
+          "snap": "none"
+        }
+      ]
+    },
+    "hooks": [
+      {
+        "id": "boot",
+        "event": "app.started",
+        "handler": "hooks.boot"
+      },
+      {
+        "id": "enabled",
+        "event": "plugin.enabled",
+        "handler": "hooks.enabled"
+      },
+      {
+        "id": "disabled",
+        "event": "plugin.disabled",
+        "handler": "hooks.disabled"
+      },
+      {
+        "id": "run-started",
+        "event": "agent.run.started",
+        "handler": "hooks.runStarted"
+      },
+      {
+        "id": "request-started",
+        "event": "agent.request.started",
+        "handler": "hooks.requestStarted"
+      },
+      {
+        "id": "http-before",
+        "event": "agent.http.before",
+        "handler": "hooks.httpBefore",
+        "mode": "transform"
+      },
+      {
+        "id": "run-finished",
+        "event": "agent.run.finished",
+        "handler": "hooks.runFinished"
+      },
+      {
+        "id": "tool-started",
+        "event": "agent.tool.started",
+        "handler": "hooks.toolStarted"
+      },
+      {
+        "id": "tool-finished",
+        "event": "agent.tool.finished",
+        "handler": "hooks.toolFinished"
+      },
+      {
+        "id": "tool-before",
+        "event": "agent.tool.before",
+        "handler": "hooks.toolBefore",
+        "mode": "transform"
+      },
+      {
+        "id": "request-finished",
+        "event": "agent.request.finished",
+        "handler": "hooks.requestFinished"
+      },
+      {
+        "id": "backup-export",
+        "event": "backup.export.before",
+        "handler": "hooks.backupExport"
+      },
+      {
+        "id": "backup-import",
+        "event": "backup.import.finished",
+        "handler": "hooks.backupImport"
+      }
+    ],
+    "uiEntries": [
+      {
+        "id": "backup-data",
+        "title": {
+          "default": "Fairy 设置与台词",
+          "zh-CN": "Fairy 设置与台词"
+        },
+        "slot": "backup.data",
+        "icon": "package"
+      }
+    ],
+    "tools": [
+      {
+        "id": "say",
+        "title": {
+          "default": "Fairy Say",
+          "zh-CN": "桌宠说话"
+        },
+        "description": {
+          "default": "Make the fairy pet show a speech bubble with the given text. Omit text to use a random line from the configured pool.",
+          "zh-CN": "让桌宠气泡说一句话；不传 text 时从台词池随机挑一句。"
+        },
+        "inputSchema": "schemas/say.input.json",
+        "handler": "tools.say"
+      },
+      {
+        "id": "palette",
+        "title": {
+          "default": "Fairy Palette",
+          "zh-CN": "桌宠配色"
+        },
+        "description": {
+          "default": "Switch the fairy pet palette. One of gem, sakura, celadon, amber, mono.",
+          "zh-CN": "切换桌宠配色：gem(宝石蓝) / sakura(樱粉) / celadon(青瓷) / amber(琥珀金) / mono(灰白)。"
+        },
+        "inputSchema": "schemas/palette.input.json",
+        "handler": "tools.palette"
+      },
+      {
+        "id": "visible",
+        "title": {
+          "default": "Fairy Visibility",
+          "zh-CN": "桌宠显隐"
+        },
+        "description": {
+          "default": "Show or hide the floating fairy pet window.",
+          "zh-CN": "显示或隐藏桌宠悬浮窗。"
+        },
+        "inputSchema": "schemas/visible.input.json",
+        "handler": "tools.visible"
+      },
+      {
+        "id": "preview",
+        "title": {
+          "default": "Fairy Preview",
+          "zh-CN": "预览工作态"
+        },
+        "description": {
+          "default": "Briefly make the fairy pet look busy (drowsy eye + scan light) without an actual AI run.",
+          "zh-CN": "在指定秒数内让桌宠显示工作态（半睁眼 + 扫描光）。"
+        },
+        "inputSchema": "schemas/preview.input.json",
+        "handler": "tools.preview"
+      }
+    ]
+  }
+}

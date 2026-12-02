@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fairy Tools</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+
+      /* 宿主可能将上一轮的窗口恢复出来：收到“打开”指令前不画任何东西，避免闪一下 */
+      body.is-pending {
+        opacity: 0;
+      }
+
+      #wrap {
+        position: absolute;
+        inset: 0;
+      }
+
+      #panel {
+        position: absolute;
+        inset: 4px;
+        display: flex;
+        flex-direction: column;
+        border-radius: 16px;
+        background: rgba(16, 20, 32, 0.95);
+        border: 1px solid rgba(120, 160, 255, 0.4);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+        box-sizing: border-box;
+        font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+        color: #dbe4ff;
+        overflow: hidden;
+      }
+
+      #dragbar {
+        flex: 0 0 auto;
+        height: 30px;
+        margin-right: 38px;
+        display: flex;
+        align-items: center;
+        padding: 0 8px 0 12px;
+        font-size: 11px;
+        color: rgba(190, 205, 240, 0.55);
+        letter-spacing: 0.05em;
+        border-bottom: 1px solid rgba(120, 150, 220, 0.18);
+      }
+
+      #close {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        width: 32px;
+        height: 25px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: rgba(230, 238, 255, 0.9);
+        background: rgba(120, 150, 220, 0.16);
+        border: 1px solid rgba(150, 180, 255, 0.45);
+        border-radius: 7px;
+        font-size: 15px;
+        line-height: 1;
+        z-index: 6;
+      }
+
+      #close:active {
+        background: rgba(160, 190, 255, 0.4);
+      }
+
+      #body {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 7px 10px 8px;
+        gap: 7px;
+        overflow-y: auto;
+      }
+
+      #status {
+        position: absolute;
+        left: 10px;
+        right: 10px;
+        top: 34px;
+        padding: 7px 10px;
+        border-radius: 10px;
+        background: rgba(22, 28, 46, 0.97);
+        border: 1px solid rgba(120, 160, 255, 0.32);
+        font-size: 12px;
+        line-height: 1.45;
+        white-space: pre-wrap;
+        word-break: break-word;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+        pointer-events: none;
+        z-index: 5;
+      }
+
+      #status.on {
+        opacity: 1;
+      }
+
+      .view {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+      }
+
+      .view.hidden {
+        display: none;
+      }
+
+      /* 状态卡 */
+      .run-card {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 9px;
+        border-radius: 12px;
+        background: rgba(120, 160, 255, 0.1);
+        border: 1px solid rgba(140, 170, 255, 0.22);
+      }
+
+      .run-text {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .run-state {
+        font-size: 13.5px;
+        font-weight: 600;
+        line-height: 1.3;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .run-meta {
+        margin-top: 2px;
+        font-size: 10.5px;
+        line-height: 1.3;
+        color: rgba(200, 214, 245, 0.6);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .stop {
+        flex: 0 0 auto;
+        height: 30px;
+        padding: 0 10px;
+        font: inherit;
+        font-size: 11.5px;
+        color: #ffd7de;
+        background: rgba(255, 110, 135, 0.18);
+        border: 1px solid rgba(255, 140, 160, 0.45);
+        border-radius: 9px;
+      }
+
+      .stop:active {
+        background: rgba(255, 120, 145, 0.34);
+      }
+
+      /* 快捷动作 3×2 */
+      .grid {
+        flex: 0 0 auto;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      button.tile {
+        min-height: 36px;
+        padding: 8px 4px;
+        font: inherit;
+        font-size: 12px;
+        color: #dbe4ff;
+        background: rgba(120, 160, 255, 0.15);
+        border: 1px solid rgba(140, 170, 255, 0.3);
+        border-radius: 10px;
+      }
+
+      button.tile:active {
+        background: rgba(140, 180, 255, 0.3);
+      }
+
+      /* 常用开关 3×2 */
+      .switch-grid {
+        flex: 0 0 auto;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+
+      .switch {
+        min-height: 30px;
+        padding: 5px 3px;
+        font: inherit;
+        font-size: 11px;
+        color: rgba(219, 228, 255, 0.72);
+        background: rgba(120, 160, 255, 0.07);
+        border: 1px solid rgba(140, 170, 255, 0.18);
+        border-radius: 8px;
+      }
+
+      .switch[aria-pressed="true"] {
+        color: #eaf0ff;
+        background: rgba(140, 180, 255, 0.26);
+        border-color: rgba(170, 200, 255, 0.55);
+      }
+
+      .footer {
+        flex: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: auto;
+        font-size: 10.5px;
+        color: rgba(190, 205, 240, 0.5);
+      }
+
+      .link {
+        padding: 2px 0;
+        font: inherit;
+        font-size: 10.5px;
+        color: rgba(170, 195, 255, 0.85);
+        background: transparent;
+        border: 0;
+        text-decoration: underline;
+      }
+
+      .ver {
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* 二级页 */
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+      }
+
+      .head .back {
+        width: 32px;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font: inherit;
+        font-size: 16px;
+        color: #dbe4ff;
+        background: rgba(120, 160, 255, 0.16);
+        border: 1px solid rgba(140, 170, 255, 0.3);
+        border-radius: 9px;
+      }
+
+      .head .title {
+        font-size: 12.5px;
+        opacity: 0.85;
+      }
+
+      .clock {
+        flex: 0 0 auto;
+        text-align: center;
+        font-size: 26px;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.04em;
+      }
+
+      .num {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        flex: 0 0 auto;
+      }
+
+      .num button {
+        flex: 1 1 auto;
+        height: 32px;
+        font: inherit;
+        font-size: 12px;
+        color: #dbe4ff;
+        background: rgba(120, 160, 255, 0.16);
+        border: 1px solid rgba(140, 170, 255, 0.3);
+        border-radius: 10px;
+      }
+
+      .row {
+        display: flex;
+        gap: 7px;
+        flex: 0 0 auto;
+      }
+
+      .row button {
+        flex: 1 1 auto;
+        padding: 8px;
+        font: inherit;
+        font-size: 12.5px;
+        color: #0f1420;
+        background: #9fb6ff;
+        border: 0;
+        border-radius: 10px;
+      }
+
+      .row button.ghost {
+        color: #dbe4ff;
+        background: rgba(120, 160, 255, 0.16);
+        border: 1px solid rgba(140, 170, 255, 0.3);
+      }
+
+      .palette {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 9px;
+        align-content: flex-start;
+        flex: 0 0 auto;
+      }
+
+      .palette button {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.28);
+        padding: 0;
+      }
+
+      .palette button[aria-pressed="true"] {
+        border-color: #fff;
+        box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.2);
+      }
+
+      .scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 0 2px 6px 0;
+      }
+
+      .toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+        font: inherit;
+        font-size: 12px;
+        color: #dbe4ff;
+        background: rgba(120, 160, 255, 0.1);
+        border: 1px solid rgba(140, 170, 255, 0.24);
+        border-radius: 10px;
+        text-align: left;
+      }
+
+      .toggle[aria-pressed="true"] {
+        background: rgba(140, 180, 255, 0.28);
+        border-color: rgba(170, 200, 255, 0.6);
+      }
+
+      .toggle::after {
+        content: "关";
+        font-size: 10.5px;
+        opacity: 0.5;
+      }
+
+      .toggle[aria-pressed="true"]::after {
+        content: "开";
+        opacity: 0.85;
+      }
+
+      .group {
+        flex: 0 0 auto;
+        margin-top: 3px;
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        color: rgba(190, 205, 240, 0.6);
+      }
+
+      .group:first-child {
+        margin-top: 0;
+      }
+
+      .slider {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+        font-size: 11.5px;
+        color: rgba(219, 228, 255, 0.85);
+      }
+
+      .slider > span:first-child {
+        flex: 0 0 56px;
+      }
+
+      .slider input {
+        flex: 1 1 auto;
+        min-width: 0;
+        accent-color: #9fb6ff;
+      }
+
+      .slider .val {
+        min-width: 42px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.75;
+      }
+
+      .action {
+        flex: 0 0 auto;
+        width: 100%;
+        padding: 9px;
+        font: inherit;
+        font-size: 12.5px;
+        color: #dbe4ff;
+        background: rgba(120, 160, 255, 0.15);
+        border: 1px solid rgba(140, 170, 255, 0.3);
+        border-radius: 10px;
+      }
+
+      .info {
+        flex: 0 0 auto;
+        padding: 8px 9px;
+        font-size: 11.5px;
+        line-height: 1.6;
+        color: rgba(219, 228, 255, 0.8);
+        background: rgba(120, 160, 255, 0.08);
+        border: 1px solid rgba(140, 170, 255, 0.18);
+        border-radius: 9px;
+        word-break: break-all;
+      }
+
+      /* 右下角三角形：拖动改窗口宽高 */
+      #resize {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        width: 0;
+        height: 0;
+        border-left: 18px solid transparent;
+        border-bottom: 18px solid rgba(160, 190, 255, 0.6);
+        touch-action: none;
+        z-index: 6;
+      }
+
+      #resize:active {
+        border-bottom-color: rgba(190, 215, 255, 0.9);
+      }
+    </style>
+    <script src="/__aicode/aicode.js"></script>
+  </head>
+  <body class="is-pending">
+    <div id="wrap">
+      <div id="panel">
+        <div id="dragbar">FAIRY · 拖动这里移动</div>
+        <button type="button" id="close" aria-label="关闭">×</button>
+        <div id="status"></div>
+        <div id="body">
+
+          <div class="view" id="view-main">
+            <div class="run-card">
+              <div class="run-text">
+                <div id="run-state" class="run-state">空闲</div>
+                <div id="run-meta" class="run-meta">长按打开，点一下或拖动我</div>
+              </div>
+              <button type="button" id="btn-stop" class="stop" hidden>停止</button>
+            </div>
+
+            <div class="grid">
+              <button type="button" class="tile" data-act="say">说句话</button>
+              <button type="button" class="tile" data-go="timer">计时</button>
+              <button type="button" class="tile" data-act="palette">换配色</button>
+              <button type="button" class="tile" data-act="resetpos">复位位置</button>
+              <button type="button" class="tile" id="toggle-pet">隐藏桌宠</button>
+              <button type="button" class="tile" data-go="more">更多</button>
+            </div>
+
+            <div class="switch-grid">
+              <button type="button" class="switch" data-key="clickSpeak">单击说话</button>
+              <button type="button" class="switch" data-key="statusBubble">状态气泡</button>
+              <button type="button" class="switch" data-key="whisper">碎碎念</button>
+              <button type="button" class="switch" data-key="sleep">闲置睡觉</button>
+              <button type="button" class="switch" data-key="edgeHide">贴边半掩</button>
+              <button type="button" class="switch" data-key="fling">惯性甩出</button>
+            </div>
+
+            <div class="footer">
+              <button type="button" id="open-settings" class="link">完整设置</button>
+              <span id="version" class="ver"></span>
+            </div>
+          </div>
+
+          <div class="view hidden" id="view-timer">
+            <div class="head">
+              <button type="button" class="back" data-back="main">←</button>
+              <span class="title">计时</span>
+            </div>
+            <div class="clock" id="clock">00:00</div>
+            <div class="num">
+              <button type="button" id="minus">−1 分</button>
+              <span id="readout" style="min-width: 60px; text-align: center">10:00</span>
+              <button type="button" id="plus">+1 分</button>
+            </div>
+            <div class="num">
+              <button type="button" id="sec-minus">−1 秒</button>
+              <span style="min-width: 60px; text-align: center; font-size: 11px; opacity: 0.6">秒</span>
+              <button type="button" id="sec-plus">+1 秒</button>
+            </div>
+            <div class="row">
+              <button type="button" id="timer-start">开始</button>
+              <button type="button" id="timer-cancel" class="ghost">取消</button>
+            </div>
+          </div>
+
+          <div class="view hidden" id="view-appearance">
+            <div class="head">
+              <button type="button" class="back" data-back="main">←</button>
+              <span class="title">外观</span>
+            </div>
+            <div class="scroll">
+              <div class="group">本体</div>
+              <div class="slider">
+                <span>尺寸</span>
+                <input type="range" id="set-size" min="35" max="130" step="5" />
+                <span class="val" id="set-size-val">55%</span>
+              </div>
+              <div class="group">配色</div>
+              <div class="palette" id="palette-list"></div>
+              <div class="group">气泡</div>
+              <div class="slider">
+                <span>大小</span>
+                <input type="range" id="set-bubble-size" min="70" max="130" step="5" />
+                <span class="val" id="set-bubble-size-val">70%</span>
+              </div>
+              <div class="slider">
+                <span>字号</span>
+                <input type="range" id="set-bubble-font" min="8" max="18" step="0.5" />
+                <span class="val" id="set-bubble-font-val">11.5</span>
+              </div>
+              <div class="group">形象</div>
+              <div class="slider">
+                <span>不透明度</span>
+                <input type="range" id="set-art-opacity" min="30" max="100" step="5" />
+                <span class="val" id="set-art-opacity-val">100%</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="view hidden" id="view-behavior">
+            <div class="head">
+              <button type="button" class="back" data-back="main">←</button>
+              <span class="title">行为</span>
+            </div>
+            <div class="scroll">
+              <button type="button" class="toggle" data-key="clickSpeak">单击说话</button>
+              <button type="button" class="toggle" data-key="statusBubble">AI 工作时显示状态</button>
+              <button type="button" class="toggle" data-key="whisper">碎碎念</button>
+              <button type="button" class="toggle" data-key="sleep">闲置睡觉</button>
+              <button type="button" class="toggle" data-key="edgeHide">贴边半掩</button>
+              <button type="button" class="toggle" data-key="fling">惯性甩出</button>
+              <button type="button" class="toggle" data-key="lockPos">锁定位置</button>
+            </div>
+          </div>
+
+          <div class="view hidden" id="view-more">
+            <div class="head">
+              <button type="button" class="back" data-back="main">←</button>
+              <span class="title">更多</span>
+            </div>
+            <div class="scroll">
+              <button type="button" class="action" data-go="appearance">外观（尺寸 / 配色 / 气泡）</button>
+              <button type="button" class="action" data-go="behavior">行为开关</button>
+              <div class="info" id="pos-info">位置：—</div>
+              <div class="info" id="about-info">Fairy 桌宠 · —</div>
+              <button type="button" class="action" id="btn-hide">隐藏桌宠</button>
+            </div>
+          </div>
+
+        </div>
+        <div id="resize" aria-label="调整大小"></div>
+      </div>
+    </div>
+    <script src="./chat.js"></script>
+  </body>
+</html>

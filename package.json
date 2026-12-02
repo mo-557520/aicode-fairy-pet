@@ -1,0 +1,13 @@
+{
+  "name": "dsh-fairy",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Build tooling for the wxichen.dsh-fairy AiCode plugin",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@jieapi/plugin-sdk": "^0.1.0",
+    "esbuild": "^0.24.2"
+  }
+}

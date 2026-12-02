@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "visible": {
+      "type": "boolean",
+      "description": "true 显示悬浮窗，false 隐藏；省略时按当前状态取反"
+    }
+  },
+  "additionalProperties": false
+}

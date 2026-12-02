@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fairy Bubble</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        -webkit-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+
+      #wrap {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 156px;
+        height: 94px;
+        transform-origin: 0 0;
+        transform: scale(1);
+      }
+
+      #bubble {
+        position: absolute;
+        inset: 0;
+        font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        --fairy-body: #2b46c8;
+      }
+
+      .say {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        bottom: 8px;
+        box-sizing: border-box;
+        padding: 6px 9px;
+        height: auto;
+        border-radius: 11px;
+        background: linear-gradient(180deg, #eef4fd 0%, #d9e5f6 100%);
+        color: #16265e;
+        font-size: var(--say-font, 11.5px);
+        line-height: 1.45;
+        box-shadow: inset 0 0 12px rgba(120, 160, 255, 0.35);
+        border: 3px solid var(--fairy-body);
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      .say.on {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      /* 状态：胶囊，多行时按行高自动长高（第一行总用时，第二行当前状态） */
+      .say.state {
+        padding: 5px 9px;
+        white-space: pre-line;
+      }
+
+      .say-text {
+        position: relative;
+        z-index: 1;
+      }
+
+      /* 气泡在本体下方时，整体贴住窗口顶部，下方自然就是本体 */
+      .say.tail-top {
+        top: 8px;
+        bottom: auto;
+      }
+
+      .tick {
+        position: absolute;
+        width: 7px;
+        height: 7px;
+        border-color: #eef4fd;
+        opacity: 0.95;
+      }
+
+      .tick.tl {
+        top: 2px;
+        left: 2px;
+        border-top: 3px solid;
+        border-left: 3px solid;
+        border-top-left-radius: 6px;
+      }
+
+      .tick.br {
+        right: 2px;
+        bottom: 2px;
+        border-bottom: 3px solid;
+        border-right: 3px solid;
+        border-bottom-right-radius: 6px;
+      }
+    </style>
+    <script src="/__aicode/aicode.js"></script>
+  </head>
+  <body>
+    <div id="wrap">
+      <div id="bubble">
+        <div class="say"><i class="tick tl"></i><i class="tick br"></i><span class="say-text"></span></div>
+      </div>
+    </div>
+    <script src="./bubble.js"></script>
+  </body>
+</html>
