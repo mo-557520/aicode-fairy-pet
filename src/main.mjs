@@ -1554,7 +1554,7 @@ definePlugin({
         overlay: overlay.status(),
         size: { base: SIZE_BASE, min: SIZE_RANGE.min, max: SIZE_RANGE.max, current: dimsFor(settings.sizePct) },
         palettes: PALETTE_IDS,
-        lineDefaults: LINES,
+        lineDefaults: Object.assign({}, LINES, LINES_EXTRA),
         toolDefaults: DEFAULT_TOOL_LABELS,
         toolItems: TOOL_LABEL_ITEMS,
         metrics,

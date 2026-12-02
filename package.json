@@ -2,7 +2,7 @@
   "name": "dsh-fairy",
   "private": true,
   "version": "0.1.0",
-  "description": "Build tooling for the wxichen.dsh-fairy AiCode plugin",
+  "description": "Build tooling for the mo-557.aicode-fairy-pet AiCode plugin",
   "scripts": {
     "build": "node build.mjs"
   },

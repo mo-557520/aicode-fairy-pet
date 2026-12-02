@@ -397,7 +397,8 @@
         font-size: 14px;
       }
 
-      #settings-search {
+      #settings-search,
+      #lines-search {
         width: 100%;
         font: inherit;
         padding: 8px 10px;
@@ -405,6 +406,10 @@
         background: var(--field);
         border: 1px solid var(--line);
         border-radius: 10px;
+      }
+
+      #lines-search {
+        margin-bottom: 8px;
       }
 
       .search-results {
@@ -630,10 +635,12 @@
         <span class="group-arrow"></span>
       </summary>
       <div class="group-body">
+        <input type="search" id="lines-search" placeholder="搜索台词或分类" autocomplete="off" />
         <div class="hint" style="margin-bottom: 8px">
           台词按场景分组，改动即时保存。状态类只取第一句，支持 {elapsed} 耗时、{count} 次数、{action} 工具动作、{error} 错误描述。工具动作在最后单独分组，可逐条改名。
         </div>
         <div id="line-sets"></div>
+        <div class="search-empty" id="lines-empty" hidden>没有匹配的台词。</div>
         <button type="button" class="action group-reset" data-reset="lines">重置本组</button>
       </div>
     </details>

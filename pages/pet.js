@@ -4,7 +4,7 @@
   // 内容基准 156×140；窗口基准 204×196（四周留白给倾斜与发光扩散，避免外框被窗口切掉）
   var BASE = { width: 156, height: 140 };
   var WIN_BASE = { width: 204, height: 196 };
-  var VERSION = '0.12.2';
+  var VERSION = '0.12.7';
 
   var wrap = document.getElementById('wrap');
   var root = document.getElementById('fairy');

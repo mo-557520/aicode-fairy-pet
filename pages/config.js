@@ -49,6 +49,13 @@
       ]
     },
     {
+      title: '睡眠类',
+      items: [
+        ['sleep', '入睡'],
+        ['wake', '被叫醒']
+      ]
+    },
+    {
       title: '闲聊类',
       items: [
         ['idle_long', '久置'],
@@ -211,6 +218,7 @@
       });
     });
     buildToolLabels(customTools);
+    applyLinesFilter();
   }
 
   function updateToolTitle(details) {
@@ -820,6 +828,77 @@
     }
   });
 
+  var linesSearchOpen = null;
+
+  function matchesLineRow(row, query) {
+    if (row.textContent.toLowerCase().indexOf(query) >= 0) return true;
+    var input = row.querySelector('input');
+    return input !== null && input.value.toLowerCase().indexOf(query) >= 0;
+  }
+
+  function applyLinesFilter() {
+    var input = el('lines-search');
+    var host = el('line-sets');
+    if (input === null || host === null) return;
+    var query = input.value.trim().toLowerCase();
+    var empty = el('lines-empty');
+    if (query.length === 0) {
+      Array.prototype.forEach.call(host.querySelectorAll('details[data-category]'), function (details) {
+        details.hidden = false;
+        Array.prototype.forEach.call(details.querySelectorAll('.line-item'), function (row) {
+          row.hidden = false;
+        });
+      });
+      Array.prototype.forEach.call(host.querySelectorAll('.line-group-title'), function (heading) {
+        heading.hidden = false;
+      });
+      if (linesSearchOpen !== null) {
+        Array.prototype.forEach.call(host.querySelectorAll('details[data-category]'), function (details) {
+          details.open = linesSearchOpen[details.getAttribute('data-category')] === true;
+        });
+        linesSearchOpen = null;
+      }
+      if (empty !== null) empty.hidden = true;
+      return;
+    }
+    if (linesSearchOpen === null) {
+      linesSearchOpen = {};
+      Array.prototype.forEach.call(host.querySelectorAll('details[data-category][open]'), function (details) {
+        linesSearchOpen[details.getAttribute('data-category')] = true;
+      });
+    }
+    var anyVisible = false;
+    var heading = null;
+    var headingVisible = false;
+    Array.prototype.forEach.call(host.childNodes, function (node) {
+      if (node.nodeType !== 1) return;
+      if (node.classList.contains('line-group-title')) {
+        if (heading !== null) heading.hidden = !headingVisible;
+        heading = node;
+        headingVisible = false;
+        return;
+      }
+      if (node.tagName !== 'DETAILS') return;
+      var title = node.querySelector('.line-title');
+      var titleHit = title !== null && title.textContent.toLowerCase().indexOf(query) >= 0;
+      var rowHit = false;
+      Array.prototype.forEach.call(node.querySelectorAll('.line-item'), function (row) {
+        var hit = titleHit || matchesLineRow(row, query);
+        row.hidden = !hit;
+        if (hit) rowHit = true;
+      });
+      var visible = titleHit || rowHit;
+      node.hidden = !visible;
+      node.open = visible;
+      if (visible) {
+        headingVisible = true;
+        anyVisible = true;
+      }
+    });
+    if (heading !== null) heading.hidden = !headingVisible;
+    if (empty !== null) empty.hidden = anyVisible;
+  }
+
   function searchEntries() {
     var entries = [];
     Array.prototype.forEach.call(document.querySelectorAll('details.group'), function (group) {
@@ -898,6 +977,9 @@
   }
 
   el('settings-search').addEventListener('input', renderSearch);
+
+  var linesSearchInput = el('lines-search');
+  if (linesSearchInput !== null) linesSearchInput.addEventListener('input', applyLinesFilter);
 
   el('btn-recreate').addEventListener('click', async function () {
     try {
