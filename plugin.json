@@ -1,16 +1,16 @@
 {
   "manifestVersion": 1,
-  "id": "mo-557.aicode-fairy-pet",
+  "id": "mo-557.aicode-miyou-pet",
   "name": {
-    "default": "Fairy Pet",
-    "zh-CN": "Fairy 桌宠"
+    "default": "Miyou Pet",
+    "zh-CN": "米游桌宠"
   },
-  "version": "0.12.7",
+  "version": "0.13.0",
   "publisher": "mo-557",
   "repository": "https://github.com/mo-557520/aicode-fairy-pet",
   "description": {
-    "default": "A floating fairy pet for AiCode: a hand-drawn eye that blinks, glances around, sleeps when idle and turns drowsy with a scan light while AI works. It shows run status in a bubble, reacts to taps and drags with edge snapping and fling inertia, and supports five palettes, size and motion tweaks, an editable line library and AI tools.",
-    "zh-CN": "AiCode 悬浮桌宠：手绘眼睛会眨眼、张望，闲置时入睡，AI 工作时半睁眼并带扫描光；气泡显示思考、工具调用、重试与完成状态，支持点击互动、拖动贴边与惯性甩出，以及五套配色、尺寸与浮动调节、可编辑台词库和 AI 工具控制。"
+    "default": "A floating desktop pet for AiCode: a hand-drawn eye that blinks, glances around, sleeps when idle and turns drowsy with a scan light while AI works. The body can be Fairy or the official Paimon artwork; it shows run status in a bubble, reacts to taps and drags with edge snapping and fling inertia, and supports six palettes, size and motion tweaks, an editable line library and AI tools.",
+    "zh-CN": "米游桌宠：AiCode 悬浮桌宠，手绘眼睛会眨眼、张望，闲置时入睡，AI 工作时半睁眼并带扫描光；本体可选 Fairy 或派蒙官方立绘。气泡显示思考、工具调用、重试与完成状态，支持点击互动、拖动贴边与惯性甩出，以及六套配色、尺寸与浮动调节、可编辑台词库和 AI 工具控制。"
   },
   "license": "MIT",
   "icon": "icons/icon.png",
@@ -23,12 +23,12 @@
     "resident": true
   },
   "contributes": {
-    "configPage": "pages/config.html",
+    "configPage": "pages/config2.html",
     "backup": {
       "purpose": "把桌宠设置与分类台词随备份导出/还原"
     },
     "overlay": {
-      "purpose": "显示 Fairy 桌宠：AI 工作状态、配色与气泡台词",
+      "purpose": "显示米游桌宠：AI 工作状态、配色与气泡台词",
       "surfaces": [
         {
           "id": "pet",
@@ -127,10 +127,20 @@
     ],
     "uiEntries": [
       {
+        "id": "fairy-settings",
+        "title": {
+          "default": "Miyou Pet Settings",
+          "zh-CN": "米游桌宠设置"
+        },
+        "slot": "settings.ai",
+        "page": "pages/config2.html",
+        "icon": "zap"
+      },
+      {
         "id": "backup-data",
         "title": {
-          "default": "Fairy 设置与台词",
-          "zh-CN": "Fairy 设置与台词"
+          "default": "Miyou Pet Settings & Lines",
+          "zh-CN": "米游桌宠设置与台词"
         },
         "slot": "backup.data",
         "icon": "package"
@@ -140,11 +150,11 @@
       {
         "id": "say",
         "title": {
-          "default": "Fairy Say",
+          "default": "Miyou Pet Say",
           "zh-CN": "桌宠说话"
         },
         "description": {
-          "default": "Make the fairy pet show a speech bubble with the given text. Omit text to use a random line from the configured pool.",
+          "default": "Make the pet show a speech bubble with the given text. Omit text to use a random line from the configured pool.",
           "zh-CN": "让桌宠气泡说一句话；不传 text 时从台词池随机挑一句。"
         },
         "inputSchema": "schemas/say.input.json",
@@ -153,12 +163,12 @@
       {
         "id": "palette",
         "title": {
-          "default": "Fairy Palette",
+          "default": "Miyou Pet Palette",
           "zh-CN": "桌宠配色"
         },
         "description": {
-          "default": "Switch the fairy pet palette. One of gem, sakura, celadon, amber, mono.",
-          "zh-CN": "切换桌宠配色：gem(宝石蓝) / sakura(樱粉) / celadon(青瓷) / amber(琥珀金) / mono(灰白)。"
+          "default": "Switch the pet palette. One of gem, sakura, celadon, amber, mono, crimson.",
+          "zh-CN": "切换桌宠配色：gem(宝石蓝) / sakura(樱粉) / celadon(青瓷) / amber(琥珀金) / mono(灰白) / crimson(绯红)。"
         },
         "inputSchema": "schemas/palette.input.json",
         "handler": "tools.palette"
@@ -166,11 +176,11 @@
       {
         "id": "visible",
         "title": {
-          "default": "Fairy Visibility",
+          "default": "Miyou Pet Visibility",
           "zh-CN": "桌宠显隐"
         },
         "description": {
-          "default": "Show or hide the floating fairy pet window.",
+          "default": "Show or hide the floating pet window.",
           "zh-CN": "显示或隐藏桌宠悬浮窗。"
         },
         "inputSchema": "schemas/visible.input.json",
@@ -179,11 +189,11 @@
       {
         "id": "preview",
         "title": {
-          "default": "Fairy Preview",
+          "default": "Miyou Pet Preview",
           "zh-CN": "预览工作态"
         },
         "description": {
-          "default": "Briefly make the fairy pet look busy (drowsy eye + scan light) without an actual AI run.",
+          "default": "Briefly make the pet look busy (drowsy eye + scan light) without an actual AI run.",
           "zh-CN": "在指定秒数内让桌宠显示工作态（半睁眼 + 扫描光）。"
         },
         "inputSchema": "schemas/preview.input.json",

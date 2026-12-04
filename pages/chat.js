@@ -6,7 +6,8 @@
     { id: 'sakura', name: '樱粉', colors: ['#cf6b93', '#e081a6'] },
     { id: 'celadon', name: '青瓷', colors: ['#6fa495', '#7fb3a4'] },
     { id: 'amber', name: '琥珀金', colors: ['#d99b22', '#e6ac3c'] },
-    { id: 'mono', name: '灰白', colors: ['#8a93a3', '#9aa4b5'] }
+    { id: 'mono', name: '灰白', colors: ['#8a93a3', '#9aa4b5'] },
+    { id: 'crimson', name: '绯红', colors: ['#c22f3b', '#d94a56'] }
   ];
 
   var EDGE_LABELS = { left: '左边', right: '右边', top: '顶部', bottom: '底部' };
@@ -18,14 +19,29 @@
   var dragbar = el('dragbar');
   var status = el('status');
   var clock = el('clock');
-  var readout = el('readout');
+  var timerPicker = el('timer-picker');
+  var timerRun = el('timer-run');
+  var ringProgress = el('ring-progress');
+  var ringTime = el('ring-time');
+  var ringLabel = el('ring-label');
+  var pauseBtn = el('timer-pause');
+  var wheelHour = el('wheel-hour');
+  var wheelMinute = el('wheel-minute');
+  var wheelSecond = el('wheel-second');
   var paletteList = el('palette-list');
   var petBtn = el('toggle-pet');
   var overlayApi = window.aicode && window.aicode.overlay ? window.aicode.overlay : null;
 
   var settings = null;
   var run = { running: false, phase: '', action: '', elapsedSec: 0, tools: 0, sleeping: false };
-  var version = '';
+  var version = (function () {
+    try {
+      var ctx = window.aicode && typeof window.aicode.context === 'function' ? window.aicode.context() : null;
+      return ctx && typeof ctx.version === 'string' ? ctx.version : '';
+    } catch (error) {
+      return '';
+    }
+  })();
   var petPos = null;
   var petEdge = null;
   var snapCount = 0;
@@ -33,6 +49,13 @@
   var currentPalette = 'gem';
   var timerSeconds = 600;
   var timerEnd = 0;
+  var timerRunning = false;
+  var timerPaused = false;
+  var timerPausedMs = 0;
+  var timerTotalMs = 0;
+  var wheelSelection = { hour: 0, minute: 10, second: 0 };
+  var wheelRestoring = false;
+  var wheelTouched = false;
   var tickTimer = null;
 
   function post(payload) {
@@ -56,6 +79,11 @@
       var node = el('view-' + view);
       if (node !== null) node.classList.toggle('hidden', view !== name);
     });
+    if (name === 'timer') {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(restoreWheels);
+      });
+    }
     syncDragRegion();
   }
 
@@ -74,9 +102,12 @@
 
   function formatClock(ms) {
     var total = Math.max(0, Math.round(ms / 1000));
-    var m = Math.floor(total / 60);
+    var h = Math.floor(total / 3600);
+    var m = Math.floor((total % 3600) / 60);
     var s = total % 60;
-    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+    var mm = (m < 10 ? '0' : '') + m;
+    var ss = (s < 10 ? '0' : '') + s;
+    return h > 0 ? (h < 10 ? '0' : '') + h + ':' + mm + ':' + ss : mm + ':' + ss;
   }
 
   function formatElapsed(sec) {
@@ -87,17 +118,42 @@
     return s === 0 ? m + ' 分' : m + ' 分 ' + s + ' 秒';
   }
 
-  function tick() {
-    if (timerEnd > 0) {
-      var left = timerEnd - Date.now();
-      clock.textContent = formatClock(left);
-      if (left <= 0) {
-        timerEnd = 0;
-        clock.textContent = '时间到';
-      }
-    } else {
-      clock.textContent = formatClock(timerSeconds * 1000);
+  function setTimerMode(mode) {
+    if (timerPicker !== null) timerPicker.classList.toggle('hidden', mode !== 'picker');
+    if (timerRun !== null) timerRun.classList.toggle('hidden', mode !== 'run');
+    if (mode === 'picker') {
+      requestAnimationFrame(function () {
+        requestAnimationFrame(restoreWheels);
+      });
     }
+  }
+
+  function renderPauseButton() {
+    if (pauseBtn !== null) pauseBtn.textContent = timerPaused ? '继续' : '暂停';
+  }
+
+  function timerLeft() {
+    if (!timerRunning) return timerSeconds * 1000;
+    if (timerPaused) return timerPausedMs;
+    return Math.max(0, timerEnd - Date.now());
+  }
+
+  function renderRing(left) {
+    if (ringTime !== null) ringTime.textContent = formatClock(left);
+    if (ringLabel !== null) ringLabel.textContent = timerPaused ? '已暂停' : '倒计时';
+    if (timerRun !== null) timerRun.classList.toggle('paused', timerPaused);
+    if (ringProgress !== null) {
+      var total = timerTotalMs > 0 ? timerTotalMs : left;
+      var fraction = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
+      var circumference = 2 * Math.PI * 52;
+      ringProgress.style.strokeDashoffset = String(circumference * (1 - fraction));
+    }
+  }
+
+  function tick() {
+    var left = timerLeft();
+    clock.textContent = formatClock(left);
+    if (timerRunning) renderRing(left);
   }
 
   function startTick() {
@@ -116,7 +172,9 @@
   }
 
   function renderRun() {
-    el('run-state').textContent = phaseText();
+    var state = el('run-state');
+    state.textContent = phaseText();
+    state.classList.toggle('is-error', run.running && run.phase === 'retry');
     el('run-meta').textContent = run.running
       ? '总用时 ' + formatElapsed(run.elapsedSec) + ' · 工具 ' + run.tools + ' 次'
       : '长按打开，点一下或拖动我';
@@ -128,6 +186,7 @@
     var behavior = settings.behavior || {};
     if (key === 'clickSpeak') return behavior.clickSpeak !== false;
     if (key === 'statusBubble') return behavior.statusBubble !== false;
+    if (key === 'timerBubble') return behavior.timerBubble === true;
     if (key === 'edgeHide') return behavior.edgeHide !== false;
     if (key === 'fling') return behavior.fling !== false;
     if (key === 'lockPos') return behavior.lockPos === true;
@@ -140,7 +199,14 @@
     if (settings === null) return null;
     var behavior = settings.behavior || {};
     var on = isOn(key);
-    if (key === 'clickSpeak' || key === 'statusBubble' || key === 'edgeHide' || key === 'fling' || key === 'lockPos') {
+    if (
+      key === 'clickSpeak' ||
+      key === 'statusBubble' ||
+      key === 'timerBubble' ||
+      key === 'edgeHide' ||
+      key === 'fling' ||
+      key === 'lockPos'
+    ) {
       var next = {};
       next[key] = !on;
       return { behavior: Object.assign({}, behavior, next) };
@@ -236,12 +302,27 @@
     if (message.edge !== undefined) petEdge = message.edge;
     if (typeof message.snaps === 'number') snapCount = message.snaps;
     if (message.timerActive === true) {
-      if (timerEnd === 0) {
-        var minutes = Number(message.timerMinutes) > 0 ? Number(message.timerMinutes) : timerSeconds / 60;
-        timerEnd = Date.now() + minutes * 60 * 1000;
+      var minutes = Number(message.timerMinutes) > 0 ? Number(message.timerMinutes) : timerSeconds / 60;
+      var leftMs = minutes * 60 * 1000;
+      timerRunning = true;
+      timerTotalMs = Math.max(timerTotalMs, leftMs);
+      if (message.timerPaused === true) {
+        timerPaused = true;
+        timerPausedMs = leftMs;
+        timerEnd = 0;
+      } else if (!timerPaused && timerEnd === 0) {
+        timerEnd = Date.now() + leftMs;
       }
+      setTimerMode('run');
+      renderPauseButton();
+      tick();
     } else if (message.timerActive === false) {
       timerEnd = 0;
+      timerRunning = false;
+      timerPaused = false;
+      timerPausedMs = 0;
+      timerTotalMs = 0;
+      setTimerMode('picker');
       tick();
     }
     renderAll();
@@ -315,31 +396,173 @@
     setStatus('设置 → 插件 → Fairy 桌宠 → 设置页');
   });
 
-  el('minus').addEventListener('click', function () {
-    timerSeconds = Math.max(60, timerSeconds - 60);
-    tick();
-  });
-  el('plus').addEventListener('click', function () {
-    timerSeconds = Math.min(7200, timerSeconds + 60);
-    tick();
-  });
-  el('sec-minus').addEventListener('click', function () {
-    timerSeconds = Math.max(5, timerSeconds - 1);
-    tick();
-  });
-  el('sec-plus').addEventListener('click', function () {
-    timerSeconds = Math.min(7200, timerSeconds + 1);
-    tick();
-  });
+  function wheelRow() {
+    var probe = wheelHour === null ? null : wheelHour.querySelector('.wheel-item');
+    var height = probe === null ? 0 : probe.getBoundingClientRect().height;
+    return height > 0 ? height : 34;
+  }
+
+  function wheelKey(wheel) {
+    if (wheel === wheelHour) return 'hour';
+    if (wheel === wheelMinute) return 'minute';
+    return 'second';
+  }
+
+  function applyWheel(wheel, index) {
+    if (wheel === null) return;
+    var max = Number(wheel.getAttribute('data-max'));
+    var value = Math.max(0, Math.min(max, Number(index) || 0));
+    wheel.scrollTop = value * wheelRow();
+    markWheel(wheel);
+  }
+
+  function restoreWheels() {
+    wheelRestoring = true;
+    applyWheel(wheelHour, wheelSelection.hour);
+    applyWheel(wheelMinute, wheelSelection.minute);
+    applyWheel(wheelSecond, wheelSelection.second);
+    setTimeout(function () {
+      wheelRestoring = false;
+      syncTimerFromWheels();
+    }, 160);
+  }
+
+  function wheelValue(wheel) {
+    if (wheel === null) return 0;
+    var max = Number(wheel.getAttribute('data-max'));
+    var index = Math.round(wheel.scrollTop / wheelRow());
+    if (!isFinite(index)) index = 0;
+    return Math.max(0, Math.min(max, index));
+  }
+
+  function syncTimerFromWheels() {
+    timerSeconds = wheelSelection.hour * 3600 + wheelSelection.minute * 60 + wheelSelection.second;
+    if (timerEnd === 0) tick();
+  }
+
+  function markWheel(wheel) {
+    if (wheel === null) return;
+    var index = wheelValue(wheel);
+    wheel._index = index;
+    var items = wheel.querySelectorAll('.wheel-item');
+    Array.prototype.forEach.call(items, function (node, i) {
+      node.classList.toggle('is-sel', i === index);
+    });
+  }
+
+  function buildWheel(wheel) {
+    if (wheel === null) return;
+    var max = Number(wheel.getAttribute('data-max'));
+    var top = document.createElement('div');
+    top.className = 'wheel-spacer';
+    wheel.appendChild(top);
+    for (var i = 0; i <= max; i += 1) {
+      var item = document.createElement('div');
+      item.className = 'wheel-item';
+      item.textContent = (i < 10 ? '0' : '') + i;
+      wheel.appendChild(item);
+    }
+    var bottom = document.createElement('div');
+    bottom.className = 'wheel-spacer';
+    wheel.appendChild(bottom);
+    var pending = false;
+    wheel.addEventListener('pointerdown', function () {
+      wheelTouched = true;
+    });
+    wheel.addEventListener(
+      'touchstart',
+      function () {
+        wheelTouched = true;
+      },
+      { passive: true }
+    );
+    wheel.addEventListener(
+      'scroll',
+      function () {
+        if (pending) return;
+        pending = true;
+        requestAnimationFrame(function () {
+          pending = false;
+          markWheel(wheel);
+          if (wheelTouched && !wheelRestoring) wheelSelection[wheelKey(wheel)] = wheelValue(wheel);
+          syncTimerFromWheels();
+        });
+      },
+      { passive: true }
+    );
+    markWheel(wheel);
+  }
+
+  function setWheel(wheel, value) {
+    if (wheel === null) return;
+    var max = Number(wheel.getAttribute('data-max'));
+    var index = Math.max(0, Math.min(max, Number(value) || 0));
+    wheelSelection[wheelKey(wheel)] = index;
+    wheel.scrollTop = index * wheelRow();
+    markWheel(wheel);
+  }
+
+  buildWheel(wheelHour);
+  buildWheel(wheelMinute);
+  buildWheel(wheelSecond);
+  wheelRestoring = true;
+  setWheel(wheelHour, 0);
+  setWheel(wheelMinute, 10);
+  setWheel(wheelSecond, 0);
+  timerSeconds = 600;
+  tick();
+  setTimeout(function () {
+    wheelRestoring = false;
+    restoreWheels();
+  }, 200);
+
   el('timer-start').addEventListener('click', function () {
-    timerEnd = Date.now() + timerSeconds * 1000;
+    syncTimerFromWheels();
+    if (timerSeconds <= 0) {
+      setStatus('先把时间拨到 0 以上');
+      return;
+    }
+    timerTotalMs = timerSeconds * 1000;
+    timerRunning = true;
+    timerPaused = false;
+    timerPausedMs = 0;
+    timerEnd = Date.now() + timerTotalMs;
+    setTimerMode('run');
+    renderPauseButton();
     tick();
     post({ type: 'tool.timer', seconds: timerSeconds });
   });
-  el('timer-cancel').addEventListener('click', function () {
-    timerEnd = 0;
+  el('timer-reset').addEventListener('click', function () {
+    setWheel(wheelHour, 0);
+    setWheel(wheelMinute, 0);
+    setWheel(wheelSecond, 0);
+    timerSeconds = 0;
     tick();
-    post({ type: 'tool.timer', seconds: 0 });
+  });
+  el('timer-pause').addEventListener('click', function () {
+    if (!timerRunning) return;
+    if (timerPaused) {
+      timerEnd = Date.now() + timerPausedMs;
+      timerPaused = false;
+      post({ type: 'tool.timerControl', action: 'resume' });
+    } else {
+      timerPausedMs = Math.max(0, timerEnd - Date.now());
+      timerPaused = true;
+      timerEnd = 0;
+      post({ type: 'tool.timerControl', action: 'pause' });
+    }
+    renderPauseButton();
+    tick();
+  });
+  el('timer-close').addEventListener('click', function () {
+    timerRunning = false;
+    timerPaused = false;
+    timerPausedMs = 0;
+    timerTotalMs = 0;
+    timerEnd = 0;
+    setTimerMode('picker');
+    tick();
+    post({ type: 'tool.timerControl', action: 'cancel' });
   });
 
   petBtn.addEventListener('click', function () {
@@ -441,7 +664,18 @@
   syncDragRegion();
   startTick();
   setView('main');
-  window.addEventListener('resize', syncDragRegion);
+  window.addEventListener('resize', function () {
+    syncDragRegion();
+    requestAnimationFrame(function () {
+      [wheelHour, wheelMinute, wheelSecond].forEach(function (wheel) {
+        if (wheel === null) return;
+        var index = typeof wheel._index === 'number' ? wheel._index : 0;
+        wheel.scrollTop = index * wheelRow();
+        markWheel(wheel);
+      });
+      syncTimerFromWheels();
+    });
+  });
 
   post({ type: 'chat.ready' });
 })();

@@ -4,7 +4,7 @@
   // 内容基准 156×140；窗口基准 204×196（四周留白给倾斜与发光扩散，避免外框被窗口切掉）
   var BASE = { width: 156, height: 140 };
   var WIN_BASE = { width: 204, height: 196 };
-  var VERSION = '0.12.7';
+  var VERSION = '0.13.0';
 
   var wrap = document.getElementById('wrap');
   var root = document.getElementById('fairy');
@@ -23,22 +23,27 @@
     { id: 'sakura', name: '樱粉', body: '#cf6b93', deep: '#7c3653', gray: '#f2d2dd', sky: '#e081a6', pupil: '#3a1622' },
     { id: 'celadon', name: '青瓷', body: '#6fa495', deep: '#3a5f57', gray: '#e2ece7', sky: '#7fb3a4', pupil: '#22332e' },
     { id: 'amber', name: '琥珀金', body: '#d99b22', deep: '#7a5416', gray: '#eddcb0', sky: '#e6ac3c', pupil: '#3b2a0a' },
-    { id: 'mono', name: '灰白', body: '#8a93a3', deep: '#4d5563', gray: '#d5dae3', sky: '#9aa4b5', pupil: '#2a3038' }
+    { id: 'mono', name: '灰白', body: '#8a93a3', deep: '#4d5563', gray: '#d5dae3', sky: '#9aa4b5', pupil: '#2a3038' },
+    { id: 'crimson', name: '绯红', body: '#c22f3b', deep: '#5e151c', gray: '#f0c5ca', sky: '#d94a56', pupil: '#3a0c11' }
   ];
 
   var state = {
     palette: 'gem',
+    body: 'fairy',
     motion: { bobPx: 6, bobSec: 3.6, tilt: 0 },
     blink: { sec: 5.2, jitterPct: 40, doubleChance: 0.22 },
-    behavior: { clickSpeak: true, edgeHide: true, fling: true, lockPos: false, lines: ['……'] },
+    behavior: { clickSpeak: true, edgeHide: true, fling: true, lockPos: false, edgeSnap: true, lines: ['……'] },
     work: { halfEye: true, scan: true, holdMs: 2600 },
-    performance: { grain: true, glow: true, glitch: true }
+    performance: { grain: true, glow: true, glitch: true },
+    art: { outline: false },
+    cape: { enabled: true }
   };
 
   var blinkTimer = null;
   var blinkOffTimer = null;
   var lookTimer = null;
   var hideTimer = null;
+  var lowPowerTimer = null;
   var alertTimer = null;
   var screenWatchTimer = null;
   var lastScreenKey = null;
@@ -47,6 +52,30 @@
   var posSamples = [];
   var dragPath = 0;
   var HIDE_DELAY = 15000;
+  var LOW_POWER_DELAY = 30000;
+  var clickCount = 0;
+
+  function atSideEdge() {
+    return root.dataset.edge === 'left' || root.dataset.edge === 'right';
+  }
+
+  function clearLowPower() {
+    if (lowPowerTimer !== null) {
+      clearTimeout(lowPowerTimer);
+      lowPowerTimer = null;
+    }
+    root.classList.remove('is-low-power');
+  }
+
+  // 入睡后长时间不动才降功耗：关噪点、外发光和待机花屏，避免睡眠时还在持续绘制
+  function scheduleLowPower() {
+    clearLowPower();
+    lowPowerTimer = setTimeout(function () {
+      lowPowerTimer = null;
+      if (!root.classList.contains('is-sleeping') || root.classList.contains('is-thinking')) return;
+      root.classList.add('is-low-power');
+    }, LOW_POWER_DELAY);
+  }
 
   function clearHide() {
     if (hideTimer !== null) {
@@ -61,10 +90,33 @@
     if (state.behavior && state.behavior.edgeHide === false) return;
     hideTimer = setTimeout(function () {
       hideTimer = null;
-      if (root.dataset.edge === 'left' || root.dataset.edge === 'right') {
+      if (atSideEdge() && !root.classList.contains('is-thinking') && !root.classList.contains('is-alert')) {
         root.classList.add('is-hiding');
       }
     }, HIDE_DELAY);
+  }
+
+  // 空闲时的贴边姿势：工作中不半掩；睡眠时已贴边就直接半掩，不等贴边延时
+  function syncIdlePose() {
+    if (state.behavior && state.behavior.edgeHide === false) {
+      clearHide();
+      return;
+    }
+    if (root.classList.contains('is-thinking') || root.classList.contains('is-alert')) {
+      clearHide();
+      return;
+    }
+    if (root.classList.contains('is-sleeping')) {
+      if (hideTimer !== null) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
+      if (atSideEdge()) root.classList.add('is-hiding');
+      else clearHide();
+      return;
+    }
+    if (atSideEdge()) scheduleHide();
+    else clearHide();
   }
   var disposed = false;
 
@@ -106,8 +158,20 @@
     state.palette = preset.id;
   }
 
+  function applyBody(name) {
+    var body = name === 'paimon' ? 'paimon' : 'fairy';
+    root.dataset.body = body;
+    state.body = body;
+  }
+
   function setThinking(on) {
-    root.classList.toggle('is-thinking', on === true);
+    var thinking = on === true;
+    var wasThinking = root.classList.contains('is-thinking');
+    root.classList.toggle('is-thinking', thinking);
+    if (thinking) {
+      clearLowPower();
+      clearHide();
+    } else if (wasThinking) syncIdlePose();
   }
 
   function glowVisuals() {
@@ -127,6 +191,21 @@
     root.classList.toggle(name, !enabled);
   }
 
+  // 派蒙动画资源：休眠用闭眼帧，关闭披风摆动用静止帧
+  function paimonArtSrc() {
+    if (root.classList.contains('is-sleeping')) return './paimon-sleep.svg?v=0.13.0';
+    if (state.cape && state.cape.enabled === false) return './paimon-still.svg?v=0.13.0';
+    return './paimon-anim.svg?v=0.13.0';
+  }
+
+  function applyPaimonArt() {
+    var img = root.querySelector('.paimon-img');
+    if (img === null) return;
+    var src = paimonArtSrc();
+    if (img.getAttribute('href') === src) return;
+    img.setAttribute('href', src);
+  }
+
   function applySettings(next) {
     if (next === null || typeof next !== 'object') return;
     state = next;
@@ -138,6 +217,9 @@
     root.style.setProperty('--tilt', motion.tilt + 'deg');
     bobPx = motion.bobPx;
     root.style.setProperty('--bob-sec', motion.bobSec + 's');
+    // 周期为 0 表示不浮动
+    root.classList.toggle('no-bob', !(Number(motion.bobSec) > 0));
+    root.classList.toggle('show-outline', !!(next.art && next.art.outline));
     applyBob();
 
     toggleFlag('no-grain', performance.grain);
@@ -148,6 +230,8 @@
 
     state.blink = blink;
     applyPalette(next.palette || state.palette);
+    applyBody(next.body || state.body);
+    applyPaimonArt();
     resetBlink();
 
     var artOpacity = Number(next.art ? next.art.opacity : 1);
@@ -159,8 +243,8 @@
 
     if (next.behavior && next.behavior.edgeHide === false) {
       clearHide();
-    } else if (root.dataset.edge === 'left' || root.dataset.edge === 'right') {
-      scheduleHide();
+    } else {
+      syncIdlePose();
     }
     post({ type: 'pet.settings', v: VERSION, fling: state.behavior ? state.behavior.fling : null });
   }
@@ -175,12 +259,13 @@
   }
 
   function scheduleBlink() {
-    if (disposed) return;
+    if (disposed || state.body === 'paimon') return;
     var base = state.blink.sec * 1000;
     var jitter = ((Math.random() * 2 - 1) * state.blink.jitterPct) / 100;
     var delay = Math.max(900, base * (1 + jitter));
     blinkTimer = setTimeout(function () {
       blinkTimer = null;
+      if (state.body === 'paimon') return;
       var hold = 160;
       doBlink(hold);
       if (Math.random() < state.blink.doubleChance) {
@@ -198,6 +283,7 @@
     blinkTimer = null;
     blinkOffTimer = null;
     root.classList.remove('is-blinking');
+    if (state.body === 'paimon') return;
     scheduleBlink();
   }
 
@@ -262,11 +348,11 @@
     }
     syncScale();
     syncDragRegion();
-    if (edge === 'left' || edge === 'right') scheduleHide();
+    if (edge === 'left' || edge === 'right') syncIdlePose();
     else clearHide();
   }
 
-  // 松手后落到最近边缘（40dp 内），相当于宿主原来的吸附；惯性停下不吸附，只有真正抵边才算贴边
+  // 松手后落到最近边缘（13dp 内），相当于宿主原来的吸附；惯性停下不吸附，只有真正抵边才算贴边
   function settleDrag(pos, fromFling) {
     var dims = screenSize();
     var width = document.documentElement.clientWidth || 0;
@@ -284,7 +370,15 @@
     }
     var x = Math.min(Math.max(0, pos.x), Math.max(0, dims.width - width));
     var y = Math.min(Math.max(0, pos.y), Math.max(0, dims.height - height));
-    var edge = edgeWithin(x, y, width, height, dims.width, dims.height, fromFling ? 1 : 40);
+    var edge = edgeWithin(
+      x,
+      y,
+      width,
+      height,
+      dims.width,
+      dims.height,
+      fromFling ? 1 : state.behavior && state.behavior.edgeSnap === false ? 0 : 13
+    );
     if (edge === 'left') x = 0;
     else if (edge === 'right') x = dims.width - width;
     else if (edge === 'top') y = 0;
@@ -643,7 +737,8 @@
         return;
       }
       var edge = detectEdge(sp.x, sp.y, width, height);
-      reportAt(sp.x, sp.y, edge);
+      // 点击/长按时只是校对位置，不能当成一次新的贴边：否则会和点击台词叠成两句
+      reportAt(sp.x, sp.y, edge, true);
       done({
         x: Math.round(sp.x),
         y: Math.round(sp.y),
@@ -787,7 +882,7 @@
     }
     var screenW = window.screen && window.screen.width ? window.screen.width : 0;
     var screenH = window.screen && window.screen.height ? window.screen.height : 0;
-    var tolerance = 12;
+    var tolerance = 4;
     // 视口比屏幕还大说明尺寸不可比（异常环境），跳过该轴判断
     if (screenW > 0 && width <= screenW) {
       if (x <= tolerance) return 'left';
@@ -847,6 +942,18 @@
         });
         break;
       case 'click':
+        clickCount += 1;
+        post({
+          type: 'pet.diag',
+          diag: {
+            phase: 'click',
+            n: clickCount,
+            x: message.x,
+            y: message.y,
+            keys: Object.keys(message).join('|')
+          }
+        });
+        clearLowPower();
         clearHide();
         reportSelfThen(onTap);
         break;
@@ -860,7 +967,7 @@
         syncScale();
         syncDragRegion();
         reportPosition(message);
-        scheduleHide();
+        syncIdlePose();
         break;
       case 'dragStart':
         stopFling();
@@ -870,6 +977,7 @@
         delete root.dataset.edge;
         syncScale();
         syncDragRegion();
+        clearLowPower();
         clearHide();
         pushSample(dragPoint(message));
         if (posSamples.length === 0) selfPos().then(pushSample);
@@ -900,12 +1008,24 @@
         syncFromSelf();
         break;
       case 'alert':
-        root.classList.add('is-alert');
-        if (alertTimer !== null) clearTimeout(alertTimer);
-        alertTimer = setTimeout(function () {
+        if (message.active === false) {
+          if (alertTimer !== null) clearTimeout(alertTimer);
           alertTimer = null;
           root.classList.remove('is-alert');
-        }, Number(message.ms) > 0 ? Number(message.ms) : 3000);
+          syncIdlePose();
+          break;
+        }
+        root.classList.add('is-alert');
+        clearHide();
+        if (alertTimer !== null) clearTimeout(alertTimer);
+        alertTimer = null;
+        if (Number(message.ms) !== 0) {
+          alertTimer = setTimeout(function () {
+            alertTimer = null;
+            root.classList.remove('is-alert');
+            syncIdlePose();
+          }, Number(message.ms) > 0 ? Number(message.ms) : 3000);
+        }
         break;
       case 'resetpos':
         try {
@@ -916,15 +1036,10 @@
       case 'sleep':
         var sleepOn = message.sleeping === true;
         root.classList.toggle('is-sleeping', sleepOn);
-        if (sleepOn) {
-          // 已经半掩的保持半掩睡眠；没半掩的也不要再触发半掩
-          if (hideTimer !== null) {
-            clearTimeout(hideTimer);
-            hideTimer = null;
-          }
-        } else if (root.dataset.edge === 'left' || root.dataset.edge === 'right') {
-          scheduleHide();
-        }
+        if (sleepOn) scheduleLowPower();
+        else clearLowPower();
+        applyPaimonArt();
+        syncIdlePose();
         post({ type: 'pet.sleepApplied', sleeping: sleepOn });
         break;
       case 'appState':
@@ -966,6 +1081,7 @@
     if (blinkOffTimer !== null) clearTimeout(blinkOffTimer);
     if (lookTimer !== null) clearTimeout(lookTimer);
     if (hideTimer !== null) clearTimeout(hideTimer);
+    if (lowPowerTimer !== null) clearTimeout(lowPowerTimer);
     if (alertTimer !== null) clearTimeout(alertTimer);
     if (screenWatchTimer !== null) clearInterval(screenWatchTimer);
     stopFling();

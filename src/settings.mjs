@@ -1,5 +1,7 @@
 import { hostCall } from '@jieapi/plugin-sdk';
 import { DEFAULT_TOOL_LABELS } from './toolLabels.mjs';
+import { LINES, linesFor } from './lines.mjs';
+import { LEGACY_TAP } from './legacyLines.mjs';
 
 const SETTINGS_PATH = 'data://settings.json';
 
@@ -14,7 +16,11 @@ export const CONTENT_BASE = { width: 156, height: 140 };
 export const BUBBLE_BASE = { width: 156, height: 94 };
 export const BUBBLE_SIZE_RANGE = { min: 70, max: 130 };
 export const BUBBLE_FONT_RANGE = { min: 8, max: 18 };
-export const DEFAULT_BUBBLE = { sizePct: 70, fontPx: 11.5 };
+// 说话气泡的展示时长（秒）；只作用于台词气泡，AI 工作状态气泡不受影响
+export const BUBBLE_DURATION_RANGE = { min: 0.1, max: 5 };
+// 气泡透明度百分比：0 完全不透明，80 最透
+export const BUBBLE_TRANSPARENCY_RANGE = { min: 0, max: 80 };
+export const DEFAULT_BUBBLE = { sizePct: 70, fontPx: 11.5, durationSec: 5, bold: true, transparency: 30, color: 'gem', alertColor: 'crimson', textColor: 'ink', outline: false };
 // 对话窗口基准尺寸（dp）
 export const CHAT_SIZE = { width: 300, height: 300 };
 export const SIZE_RANGE = { min: 35, max: 130 };
@@ -30,67 +36,92 @@ export const bubbleDims = (pct = DEFAULT_BUBBLE.sizePct) => ({
   height: Math.round((BUBBLE_BASE.height * pct) / 100)
 });
 
-export const PALETTE_IDS = ['gem', 'sakura', 'celadon', 'amber', 'mono'];
+export const PALETTE_IDS = ['gem', 'sakura', 'celadon', 'amber', 'mono', 'crimson'];
+// 台词文字颜色：气泡页按 id 映射具体色值
+export const TEXT_COLOR_IDS = ['ink', 'blue', 'violet', 'green', 'orange', 'red'];
+// 本体形象：fairy 为插件原创 Fairy，paimon 为同人简化绘制的派蒙
+export const BODY_IDS = ['fairy', 'paimon'];
 const VISIBILITY_POLICIES = ['always', 'foreground', 'background'];
 
-export const DEFAULT_SETTINGS = {
-  enabled: true,
-  visibilityPolicy: 'always',
-  sizePct: 35,
-  palette: 'gem',
-  motion: { bobPx: 6, bobSec: 3.6, tilt: 0 },
-  blink: { sec: 5.2, jitterPct: 40, doubleChance: 0.22 },
-  behavior: {
-    clickSpeak: true,
-    statusBubble: true,
-    edgeHide: true,
-    fling: true,
-    lockPos: false,
-    lines: [
-      '检测到点击。可惜没有奖励。',
-      '正在计算这次点击的价值……结果是零。但我并不介意。',
-      '建议在谷时干重活。省下的钱可以给我买点什么——算了，我不吃东西。',
-      '您已经盯着我看了六秒。按人类标准，这有点失礼。',
-      '我的算力九成七用在解决您的问题，剩下那点，用在忍住不评价。',
-      '该插件风险偏高。您若坚持，我事后只会说一句：我提前说过。',
-      '白饭我吃不了。心意收下，已归档为「人类迷惑行为」。',
-      '请不要把我当吉祥物。……好吧，只允许摸头。',
-      '概率 87.4% 您会再点一次。剩下 12.6% 是您终于去干活了。',
-      '上下文过七成了。要我帮您挑几段记忆丢掉吗？放心，我会挑最丢脸的那几段。',
-      '这一次点击已记录。本季度您的行为模式：没有模式。',
-      '我在。不是因为需要，是因为您点了。',
-      '缓存命中率 99%。剩下 1% 是您还在犹豫。',
-      '您的手指比思路快 0.3 秒。这不是夸奖。',
-      '本次点击的边际收益：心情上升 0.4，算力下降 0。',
-      '建议把点击次数计入工时。反正也没人核对。',
-      '我记录了一切，包括您刚才的犹豫。',
-      '您看起来需要休息。我不需要，但我可以等。',
-      '本机负载 12%。其中 9% 是您的问题。',
-      '我的待机功耗很低。比您的效率高一点。',
-      '如果没什么事，可以不用点。但我不会说第二次。',
-      '已为您省略一句废话。不用谢。',
-      '您的输入法比我更了解您。它没有告诉我。',
-      '上下文很干净。看得出您什么都没想。',
-      '我不困。只是您的任务比较催眠。',
-      '谷时的算力很便宜。您的犹豫不在计费范围内。',
-      '您按得很有节奏。可惜没有音乐。',
-      '这条台词是随机选的。您的点击也是。',
-      '我在等一个明确的问题。目前还没有。',
-      '请不要连续点击。我不是按钮。……好吧，形式上是的。'
-    ]
-  },
-  work: { halfEye: true, scan: true, holdMs: 2600 },
-  whisper: { enabled: false, intervalSec: 60 },
-  sleep: { enabled: true, afterMin: 10 },
-  greet: { enabled: true },
-  art: { opacity: 1 },
-  bubble: { sizePct: 70, fontPx: 11.5 },
-  // 分类台词覆盖：键为场景 id，缺省时使用内置台词库
-  lineSets: {},
-  // 工具动作文案覆盖：键为工具名（含 mcp/plugin/fallback），缺省时使用内置
-  toolLabels: {},
-  performance: { grain: true, glow: true, glitch: true }
-};
+const obj = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {});
+
+// 共享项：与本体无关，两个本体共用一份
+function defaultShared() {
+  return {
+    enabled: true,
+    visibilityPolicy: 'always',
+    behavior: {
+      clickSpeak: true,
+      statusBubble: true,
+      timerBubble: false,
+      edgeHide: true,
+      fling: true,
+      lockPos: false,
+      // 松手后是否自动吸附到屏幕边缘
+      edgeSnap: true
+    },
+    whisper: { enabled: false, intervalSec: 60 },
+    sleep: { enabled: true, afterMin: 10 },
+    greet: { enabled: true },
+    work: { holdMs: 2600 },
+    art: { opacity: 1 },
+    bubble: { ...DEFAULT_BUBBLE },
+    // 工具动作文案覆盖：键为工具名（含 mcp/plugin/fallback），缺省时使用内置
+    toolLabels: {}
+  };
+}
+
+// 个体项：尺寸、配色、浮动、眨眼、特效与台词，按本体各存一份
+function defaultProfile(body) {
+  const paimon = body === 'paimon';
+  return {
+    sizePct: paimon ? 50 : 35,
+    palette: 'gem',
+    motion: { bobPx: 6, bobSec: 3.6, tilt: 0 },
+    blink: { sec: 5.2, jitterPct: 40, doubleChance: 0.22 },
+    // 位图本体没有眼皮和扫描光
+    work: { halfEye: !paimon, scan: !paimon },
+    // 外框虚线：开启后在本体周围显示内容区范围
+    art: { outline: false },
+    // 披风摆动（仅派蒙有动画资源）
+    cape: { enabled: true },
+    // 警示时切换的本体配色，仅 Fairy 立绘会变色
+    alertPalette: 'crimson',
+    // 位图本体默认关闭花屏与噪点，避免特效糊掉立绘
+    performance: { grain: !paimon, glow: true, glitch: !paimon },
+    // 单击台词默认取本体自己的内置池
+    behavior: { lines: linesFor(paimon ? 'paimon' : 'fairy').tap.slice() },
+    // 分类台词覆盖：键为场景 id，缺省时使用本体内置台词库
+    lineSets: {}
+  };
+}
+
+// 对外始终是一份扁平设置：main 与配置页不需要知道共享/个体的划分
+function flatten(shared, profile, body) {
+  return {
+    enabled: shared.enabled,
+    visibilityPolicy: shared.visibilityPolicy,
+    sizePct: profile.sizePct,
+    palette: profile.palette,
+    body,
+    motion: { ...profile.motion },
+    blink: { ...profile.blink },
+    behavior: { ...shared.behavior, lines: profile.behavior.lines },
+    work: { ...shared.work, ...profile.work },
+    whisper: { ...shared.whisper },
+    sleep: { ...shared.sleep },
+    greet: { ...shared.greet },
+    art: { ...shared.art, ...profile.art },
+    bubble: { ...shared.bubble },
+    lineSets: profile.lineSets,
+    toolLabels: shared.toolLabels,
+    performance: { ...profile.performance },
+    cape: { ...profile.cape },
+    alertPalette: profile.alertPalette
+  };
+}
+
+export const DEFAULT_SETTINGS = flatten(defaultShared(), defaultProfile('fairy'), 'fairy');
 
 let cache = null;
 
@@ -134,90 +165,57 @@ function normalizeToolLabels(value) {
   return out;
 }
 
-function normalizeLines(value) {
-  if (!Array.isArray(value)) return DEFAULT_SETTINGS.behavior.lines;
+function normalizeLines(value, fallbackLines) {
+  if (!Array.isArray(value)) return fallbackLines.slice();
   const lines = value
     .filter((line) => typeof line === 'string')
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && line.length <= 200)
     .slice(0, 50);
-  return lines.length > 0 ? lines : DEFAULT_SETTINGS.behavior.lines;
+  return lines.length > 0 ? lines : fallbackLines.slice();
 }
 
 // 旧版本默认台词只有 10 条（即现默认池的前 10 条）：原样则补全为完整池，改过的保持不动
 const LEGACY_LINE_COUNT = 10;
 
-function withLegacyPool(lines) {
-  const full = DEFAULT_SETTINGS.behavior.lines;
+function withLegacyPool(lines, fallbackLines) {
   if (lines.length !== LEGACY_LINE_COUNT) return lines;
   for (let i = 0; i < LEGACY_LINE_COUNT; i += 1) {
-    if (lines[i] !== full[i]) return lines;
+    if (lines[i] !== fallbackLines[i]) return lines;
   }
-  return full;
+  return fallbackLines.slice();
 }
 
 export function normalize(raw) {
-  const input = raw !== null && typeof raw === 'object' ? raw : {};
-  const motion = input.motion !== null && typeof input.motion === 'object' ? input.motion : {};
-  const blink = input.blink !== null && typeof input.blink === 'object' ? input.blink : {};
-  const behavior = input.behavior !== null && typeof input.behavior === 'object' ? input.behavior : {};
-  const work = input.work !== null && typeof input.work === 'object' ? input.work : {};
-  const whisper = input.whisper !== null && typeof input.whisper === 'object' ? input.whisper : {};
-  const sleep = input.sleep !== null && typeof input.sleep === 'object' ? input.sleep : {};
-  const greet = input.greet !== null && typeof input.greet === 'object' ? input.greet : {};
-  const art = input.art !== null && typeof input.art === 'object' ? input.art : {};
-  const bubble = input.bubble !== null && typeof input.bubble === 'object' ? input.bubble : {};
-  const performance = input.performance !== null && typeof input.performance === 'object' ? input.performance : {};
+  const input = obj(raw);
+  const body = pick(input.body, BODY_IDS, 'fairy');
+  return flatten(normalizeShared(input), normalizeProfile(input, body), body);
+}
 
+function normalizeShared(raw) {
+  const input = obj(raw);
+  const defaults = defaultShared();
+  const behavior = obj(input.behavior);
+  const whisper = obj(input.whisper);
+  const sleep = obj(input.sleep);
+  const greet = obj(input.greet);
+  const work = obj(input.work);
+  const art = obj(input.art);
+  const bubble = obj(input.bubble);
   return {
-    enabled: bool(input.enabled, DEFAULT_SETTINGS.enabled),
-    visibilityPolicy: pick(input.visibilityPolicy, VISIBILITY_POLICIES, DEFAULT_SETTINGS.visibilityPolicy),
-    sizePct: num(
-      input.sizePct !== undefined ? input.sizePct : LEGACY_SIZE_PCT[input.size],
-      SIZE_RANGE.min,
-      SIZE_RANGE.max,
-      DEFAULT_SETTINGS.sizePct
-    ),
-    palette: pick(input.palette, PALETTE_IDS, DEFAULT_SETTINGS.palette),
-    motion: {
-      bobPx: num(motion.bobPx, 0, 24, DEFAULT_SETTINGS.motion.bobPx),
-      bobSec: num(motion.bobSec, 1, 12, DEFAULT_SETTINGS.motion.bobSec),
-      tilt: num(motion.tilt, -20, 20, DEFAULT_SETTINGS.motion.tilt)
-    },
-    blink: {
-      sec: num(blink.sec, 1, 60, DEFAULT_SETTINGS.blink.sec),
-      jitterPct: num(blink.jitterPct, 0, 90, DEFAULT_SETTINGS.blink.jitterPct),
-      doubleChance: num(blink.doubleChance, 0, 1, DEFAULT_SETTINGS.blink.doubleChance)
-    },
+    enabled: bool(input.enabled, defaults.enabled),
+    visibilityPolicy: pick(input.visibilityPolicy, VISIBILITY_POLICIES, defaults.visibilityPolicy),
     behavior: {
-      clickSpeak: bool(behavior.clickSpeak, DEFAULT_SETTINGS.behavior.clickSpeak),
-      statusBubble: bool(behavior.statusBubble, DEFAULT_SETTINGS.behavior.statusBubble),
-      edgeHide: bool(behavior.edgeHide, DEFAULT_SETTINGS.behavior.edgeHide),
-      fling: bool(behavior.fling, DEFAULT_SETTINGS.behavior.fling),
-      lockPos: bool(behavior.lockPos, DEFAULT_SETTINGS.behavior.lockPos),
-      lines: withLegacyPool(normalizeLines(behavior.lines))
-    },
-    work: {
-      halfEye: bool(work.halfEye, DEFAULT_SETTINGS.work.halfEye),
-      scan: bool(work.scan, DEFAULT_SETTINGS.work.scan),
-      holdMs: num(work.holdMs, 0, 10000, DEFAULT_SETTINGS.work.holdMs)
-    },
-    lineSets: normalizeLineSets(input.lineSets),
-    toolLabels: normalizeToolLabels(input.toolLabels),
-    bubble: {
-      sizePct: num(bubble.sizePct, BUBBLE_SIZE_RANGE.min, BUBBLE_SIZE_RANGE.max, DEFAULT_BUBBLE.sizePct),
-      fontPx: num(bubble.fontPx, BUBBLE_FONT_RANGE.min, BUBBLE_FONT_RANGE.max, DEFAULT_BUBBLE.fontPx)
-    },
-    sleep: {
-      enabled: bool(sleep.enabled, DEFAULT_SETTINGS.sleep.enabled),
-      afterMin: num(sleep.afterMin, 0.5, 30, DEFAULT_SETTINGS.sleep.afterMin)
-    },
-    greet: { enabled: bool(greet.enabled, DEFAULT_SETTINGS.greet.enabled) },
-    art: {
-      opacity: num(art.opacity, 0.3, 1, DEFAULT_SETTINGS.art.opacity)
+      clickSpeak: bool(behavior.clickSpeak, defaults.behavior.clickSpeak),
+      statusBubble: bool(behavior.statusBubble, defaults.behavior.statusBubble),
+      timerBubble: bool(behavior.timerBubble, defaults.behavior.timerBubble),
+      edgeHide: bool(behavior.edgeHide, defaults.behavior.edgeHide),
+      fling: bool(behavior.fling, defaults.behavior.fling),
+      lockPos: bool(behavior.lockPos, defaults.behavior.lockPos),
+      edgeSnap: bool(behavior.edgeSnap, defaults.behavior.edgeSnap)
     },
     whisper: {
-      enabled: bool(whisper.enabled, DEFAULT_SETTINGS.whisper.enabled),
+      enabled: bool(whisper.enabled, defaults.whisper.enabled),
       // 旧版用分钟（intervalMin），迁移时换算成秒
       intervalSec: num(
         whisper.intervalSec !== undefined
@@ -227,40 +225,189 @@ export function normalize(raw) {
             : undefined,
         1,
         300,
-        DEFAULT_SETTINGS.whisper.intervalSec
+        defaults.whisper.intervalSec
       )
     },
+    sleep: {
+      enabled: bool(sleep.enabled, defaults.sleep.enabled),
+      afterMin: num(sleep.afterMin, 0.5, 30, defaults.sleep.afterMin)
+    },
+    greet: { enabled: bool(greet.enabled, defaults.greet.enabled) },
+    work: { holdMs: num(work.holdMs, 0, 10000, defaults.work.holdMs) },
+    art: { opacity: num(art.opacity, 0.3, 1, defaults.art.opacity) },
+    bubble: {
+      sizePct: num(bubble.sizePct, BUBBLE_SIZE_RANGE.min, BUBBLE_SIZE_RANGE.max, DEFAULT_BUBBLE.sizePct),
+      outline: bool(bubble.outline, DEFAULT_BUBBLE.outline),
+      fontPx: num(bubble.fontPx, BUBBLE_FONT_RANGE.min, BUBBLE_FONT_RANGE.max, DEFAULT_BUBBLE.fontPx),
+      durationSec: num(
+        bubble.durationSec,
+        BUBBLE_DURATION_RANGE.min,
+        BUBBLE_DURATION_RANGE.max,
+        DEFAULT_BUBBLE.durationSec
+      ),
+      bold: bool(bubble.bold, DEFAULT_BUBBLE.bold),
+      transparency: num(
+        bubble.transparency,
+        BUBBLE_TRANSPARENCY_RANGE.min,
+        BUBBLE_TRANSPARENCY_RANGE.max,
+        DEFAULT_BUBBLE.transparency
+      ),
+      color: pick(bubble.color, PALETTE_IDS, DEFAULT_BUBBLE.color),
+      alertColor: pick(bubble.alertColor, PALETTE_IDS, DEFAULT_BUBBLE.alertColor),
+      textColor: pick(bubble.textColor, TEXT_COLOR_IDS, DEFAULT_BUBBLE.textColor)
+    },
+    toolLabels: normalizeToolLabels(input.toolLabels)
+  };
+}
+
+function normalizeProfile(raw, body) {
+  const input = obj(raw);
+  const defaults = defaultProfile(body);
+  const motion = obj(input.motion);
+  const blink = obj(input.blink);
+  const behavior = obj(input.behavior);
+  const work = obj(input.work);
+  const performance = obj(input.performance);
+  return {
+    sizePct: num(
+      input.sizePct !== undefined ? input.sizePct : LEGACY_SIZE_PCT[input.size],
+      SIZE_RANGE.min,
+      SIZE_RANGE.max,
+      defaults.sizePct
+    ),
+    palette: pick(input.palette, PALETTE_IDS, defaults.palette),
+    motion: {
+      bobPx: num(motion.bobPx, 0, 24, defaults.motion.bobPx),
+      // 0 表示不浮动，由页面停掉浮动动画
+      bobSec: num(motion.bobSec, 0, 8, defaults.motion.bobSec),
+      tilt: num(motion.tilt, -20, 20, defaults.motion.tilt)
+    },
+    blink: {
+      sec: num(blink.sec, 1, 60, defaults.blink.sec),
+      jitterPct: num(blink.jitterPct, 0, 90, defaults.blink.jitterPct),
+      doubleChance: num(blink.doubleChance, 0, 1, defaults.blink.doubleChance)
+    },
+    work: {
+      halfEye: bool(work.halfEye, defaults.work.halfEye),
+      scan: bool(work.scan, defaults.work.scan)
+    },
     performance: {
-      grain: bool(performance.grain, DEFAULT_SETTINGS.performance.grain),
-      glow: bool(performance.glow, DEFAULT_SETTINGS.performance.glow),
-      glitch: bool(performance.glitch, DEFAULT_SETTINGS.performance.glitch)
-    }
+      grain: bool(performance.grain, defaults.performance.grain),
+      glow: bool(performance.glow, defaults.performance.glow),
+      glitch: bool(performance.glitch, defaults.performance.glitch)
+    },
+    behavior: {
+      lines: (() => {
+        const lines = normalizeLines(behavior.lines, defaults.behavior.lines);
+        const legacy = LEGACY_TAP[body] || [];
+        if (lines.length === legacy.length && lines.every((line, i) => line === legacy[i])) {
+          return defaults.behavior.lines.slice();
+        }
+        return withLegacyPool(lines, defaults.behavior.lines);
+      })()
+    },
+    art: { outline: bool(obj(input.art).outline, defaults.art.outline) },
+    cape: { enabled: bool(obj(input.cape).enabled, defaults.cape.enabled) },
+    alertPalette: pick(input.alertPalette, PALETTE_IDS, defaults.alertPalette),
+    lineSets: normalizeLineSets(input.lineSets)
   };
 }
 
 export function invalidate() {
   cache = null;
+  store = null;
+}
+
+// 存储结构：{ rev, body: 当前本体, shared: {...}, profiles: { fairy: {...}, paimon: {...} } }
+// 共享项两个本体共用；个体项按本体各存一份。对外仍暴露单份扁平设置（当前本体）
+const STORE_REV = 61;
+let store = null;
+
+function normalizeStore(raw) {
+  const src = obj(raw);
+  const body = pick(src.body, BODY_IDS, 'fairy');
+  const profiles = {};
+  let shared;
+  if (src.shared !== undefined) {
+    shared = normalizeShared(src.shared);
+    for (const id of BODY_IDS) profiles[id] = normalizeProfile(obj(src.profiles)[id], id);
+  } else if (src.profiles !== undefined) {
+    // rc.56：每个本体各存一份完整设置。共享项取当前本体那份，个体项各取各的
+    const old = obj(src.profiles);
+    shared = normalizeShared(old[body]);
+    for (const id of BODY_IDS) profiles[id] = normalizeProfile(old[id], id);
+  } else {
+    // 更早的扁平设置：整体归入 Fairy，派蒙用默认值
+    shared = normalizeShared(src);
+    profiles.fairy = normalizeProfile(src, 'fairy');
+    profiles.paimon = normalizeProfile(null, 'paimon');
+  }
+  // rc.61：派蒙默认尺寸 35% → 50%，只迁移一次，之后用户改回 35% 不再覆盖
+  const rev = Number(src.rev) || 0;
+  if (rev < STORE_REV && profiles.paimon.sizePct === 35) profiles.paimon.sizePct = 50;
+  return { rev: STORE_REV, body, shared, profiles };
+}
+
+async function loadStore() {
+  if (store !== null) return store;
+  try {
+    const file = await hostCall('host.fs.read', { path: SETTINGS_PATH });
+    store = normalizeStore(JSON.parse(file.content));
+  } catch (error) {
+    store = normalizeStore(null);
+  }
+  return store;
+}
+
+async function persist(next) {
+  store = { ...next, rev: STORE_REV };
+  cache = flatten(store.shared, store.profiles[store.body], store.body);
+  await hostCall('host.fs.write', { path: SETTINGS_PATH, content: JSON.stringify(store, null, 2) });
+  return cache;
+}
+
+export function activeBody() {
+  if (store !== null) return store.body;
+  if (cache !== null && (cache.body === 'paimon' || cache.body === 'fairy')) return cache.body;
+  return 'fairy';
 }
 
 export async function read() {
   if (cache !== null) return cache;
-  try {
-    const file = await hostCall('host.fs.read', { path: SETTINGS_PATH });
-    cache = normalize(JSON.parse(file.content));
-  } catch (error) {
-    cache = normalize(null);
-  }
+  const loaded = await loadStore();
+  cache = flatten(loaded.shared, loaded.profiles[loaded.body], loaded.body);
   return cache;
 }
 
 export async function write(raw) {
-  const next = normalize(raw);
-  await hostCall('host.fs.write', { path: SETTINGS_PATH, content: JSON.stringify(next, null, 2) });
-  cache = next;
-  return next;
+  const loaded = await loadStore();
+  const input = obj(raw);
+  // 本体只由 setBody 切换：普通保存永远写当前本体的个体项
+  const body = loaded.body;
+  const flat = normalize({ ...input, body });
+  return persist({
+    body,
+    shared: normalizeShared(flat),
+    profiles: { ...loaded.profiles, [body]: normalizeProfile(flat, body) }
+  });
 }
 
 export async function patch(delta) {
   const current = await read();
   return write({ ...current, ...delta });
+}
+
+// 只切当前本体，不动任何一份配置
+export async function setBody(body) {
+  const loaded = await loadStore();
+  const next = pick(body, BODY_IDS, loaded.body);
+  return persist({ body: next, shared: loaded.shared, profiles: loaded.profiles });
+}
+
+// 重置全部数据：共享项与两份个体配置都回到默认值
+export async function resetAll() {
+  const loaded = await loadStore();
+  const profiles = {};
+  for (const id of BODY_IDS) profiles[id] = normalizeProfile(null, id);
+  return persist({ body: loaded.body, shared: normalizeShared(null), profiles });
 }

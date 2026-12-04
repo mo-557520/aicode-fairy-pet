@@ -96,10 +96,10 @@
         transform: translateY(-7px) rotate(calc(var(--tilt) - 6deg));
       }
 
-      /* 计时到点：本体跳两下提示 */
+      /* 计时到点：保持红色并持续轻跳，直到点击确认 */
       #fairy.is-alert .art {
-        animation: fairy-alert 0.62s ease-in-out 4;
-        filter: brightness(1.25) saturate(1.2);
+        animation: fairy-alert 1.1s ease-in-out infinite;
+        filter: brightness(1.25) saturate(1.25) drop-shadow(0 0 10px rgba(224, 43, 60, 0.55));
       }
 
       @keyframes fairy-alert {
@@ -107,11 +107,8 @@
         100% {
           transform: translateY(0) rotate(var(--tilt));
         }
-        30% {
-          transform: translateY(-7px) rotate(calc(var(--tilt) + 5deg));
-        }
-        70% {
-          transform: translateY(-2px) rotate(calc(var(--tilt) - 5deg));
+        50% {
+          transform: translateY(-4px) rotate(calc(var(--tilt) + 2deg));
         }
       }
 
@@ -144,6 +141,48 @@
 
       #fairy[data-edge="right"].is-hiding .art {
         transform: translateX(52%) rotate(calc(var(--tilt) + 10deg));
+      }
+
+      /* 派蒙贴边：向内翻过 90°，上边倒转 180°，下边直接下沉一半；旋转轴改到中心，避免绕脚底翻到窗口外 */
+      #fairy[data-body="paimon"][data-edge].is-hiding .art {
+        transform-origin: 50% 50%;
+      }
+
+      #fairy[data-body="paimon"][data-edge="left"].is-hiding .art {
+        transform: translateX(-50%) rotate(calc(var(--tilt) + 100deg));
+      }
+
+      #fairy[data-body="paimon"][data-edge="right"].is-hiding .art {
+        transform: translateX(50%) rotate(calc(var(--tilt) - 100deg));
+      }
+
+      #fairy[data-body="paimon"][data-edge="top"].is-hiding .art {
+        transform: translateY(-30%) rotate(calc(var(--tilt) + 180deg));
+      }
+
+      #fairy[data-body="paimon"][data-edge="bottom"].is-hiding .art {
+        transform: translateY(50%) rotate(var(--tilt));
+      }
+
+      /* 浮动周期为 0：停掉上下浮动，倾斜角照旧 */
+      #fairy.no-bob .bobber {
+        animation: none;
+      }
+
+      /* 外框虚线：显示当前本体的内容区范围 */
+      #fairy .bounds {
+        display: none;
+      }
+
+      #fairy.show-outline .bounds {
+        display: block;
+      }
+
+      /* 派蒙立绘只占 viewBox 中部，外框跟着缩到立绘范围 */
+      #fairy[data-body="paimon"] .bounds {
+        transform: translate(24px, 0) scaleX(0.636);
+        transform-box: view-box;
+        transform-origin: 0 0;
       }
 
       #fairy .bobber {
@@ -370,6 +409,54 @@
         opacity: 1 !important;
       }
 
+      /* 睡眠低功耗：入睡后长时间无交互，停掉持续绘制的噪点、外发光与花屏 */
+      #fairy.is-low-power .grain {
+        display: none;
+      }
+
+      #fairy.is-low-power .aura,
+      #fairy.is-low-power .rim,
+      #fairy.is-low-power .sky-glow,
+      #fairy.is-low-power .halo,
+      #fairy.is-low-power .bub {
+        display: none;
+      }
+
+      #fairy.is-low-power svg {
+        animation: none;
+      }
+
+      #fairy.is-low-power .scan {
+        animation: none;
+        opacity: 0;
+      }
+
+      /* ── 本体形象 ── */
+      #fairy .paimon-body {
+        display: none;
+      }
+
+      #fairy[data-body="paimon"] .fish {
+        display: none;
+      }
+
+      #fairy[data-body="paimon"] .paimon-body {
+        display: inline;
+      }
+
+      /* 立绘是竖图，去掉内边距让它撑满内容区，默认尺寸下不至于太小 */
+      #fairy[data-body="paimon"] .art {
+        padding: 0;
+      }
+
+      /* 位图本体：眨眼由 SVG 自身控制，不再用整体下压 */
+      #fairy .paimon-img {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+        transition: transform 90ms ease-out;
+        filter: drop-shadow(0 0 1px rgba(30, 42, 74, 0.55)) drop-shadow(0 3px 8px rgba(22, 32, 60, 0.3));
+      }
+
       @keyframes dafeiyu-enter {
         from {
           opacity: 0;
@@ -562,6 +649,29 @@
         <div class="art">
           <div class="bobber">
             <svg viewBox="0 0 132 112" role="img" aria-label="Fairy">
+              <defs>
+                <filter id="fairy-glow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="4" />
+                </filter>
+                <filter id="fairy-grain" x="0%" y="0%" width="100%" height="100%">
+                  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
+                  <feColorMatrix type="saturate" values="0" />
+                </filter>
+                <clipPath id="fairy-body-clip"><circle cx="66" cy="56" r="47" /></clipPath>
+                <radialGradient id="fairy-aura" cx="50%" cy="50%" r="50%">
+                  <stop class="fairy-aura-a" offset="55%" stop-opacity="0" />
+                  <stop class="fairy-aura-a" offset="78%" stop-opacity="0.34" />
+                  <stop class="fairy-aura-b" offset="100%" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="fairy-sweep" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
+                  <stop offset="50%" stop-color="#eaf2ff" stop-opacity="0.95" />
+                  <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+                </linearGradient>
+                <clipPath id="fairy-eye-clip"><circle cx="66" cy="56" r="33" /></clipPath>
+                <clipPath id="fairy-top-clip"><path d="M0 0 H132 V52 Q66 64 0 52 Z" /></clipPath>
+              </defs>
+              <rect class="bounds" x="1" y="1" width="130" height="110" rx="8" fill="none" stroke="#b6bcc9" stroke-width="1" stroke-dasharray="4 4" opacity="0.9" />
               <g class="fish">
                 <rect class="halo fairy-halo" x="2" y="-4" width="128" height="120" rx="32" fill="none" stroke-width="3.6" />
                 <rect class="halo halo2 fairy-halo" x="2" y="-4" width="128" height="120" rx="32" fill="none" stroke-width="3.6" />
@@ -598,28 +708,6 @@
                   <circle class="fairy-deep" cx="66" cy="56" r="38.5" />
                   <path d="M40 56 Q66 74 92 56" stroke="#f2f6ff" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.9" />
                 </g>
-                <defs>
-                  <filter id="fairy-glow" x="-60%" y="-60%" width="220%" height="220%">
-                    <feGaussianBlur stdDeviation="4" />
-                  </filter>
-                  <filter id="fairy-grain" x="0%" y="0%" width="100%" height="100%">
-                    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch" />
-                    <feColorMatrix type="saturate" values="0" />
-                  </filter>
-                  <clipPath id="fairy-body-clip"><circle cx="66" cy="56" r="47" /></clipPath>
-                  <radialGradient id="fairy-aura" cx="50%" cy="50%" r="50%">
-                    <stop class="fairy-aura-a" offset="55%" stop-opacity="0" />
-                    <stop class="fairy-aura-a" offset="78%" stop-opacity="0.34" />
-                    <stop class="fairy-aura-b" offset="100%" stop-opacity="0" />
-                  </radialGradient>
-                  <linearGradient id="fairy-sweep" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0" />
-                    <stop offset="50%" stop-color="#eaf2ff" stop-opacity="0.95" />
-                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
-                  </linearGradient>
-                  <clipPath id="fairy-eye-clip"><circle cx="66" cy="56" r="33" /></clipPath>
-                  <clipPath id="fairy-top-clip"><path d="M0 0 H132 V52 Q66 64 0 52 Z" /></clipPath>
-                </defs>
                 <g clip-path="url(#fairy-eye-clip)">
                   <rect class="sweep" x="33" y="10" width="66" height="16" fill="url(#fairy-sweep)" opacity="0" />
                 </g>
@@ -635,12 +723,15 @@
                   <rect class="scan" x="19" y="9" width="94" height="16" fill="url(#fairy-sweep)" />
                 </g>
               </g>
+              <g class="paimon-body">
+                <image class="paimon-img" href="./paimon-anim.svg?v=0.13.0" x="24" y="0" width="84" height="112" preserveAspectRatio="xMidYMid meet" />
+              </g>
             </svg>
           </div>
         </div>
       </div>
     </div>
     </div>
-    <script src="./pet.js"></script>
+    <script src="./pet.js?v=0.13.0"></script>
   </body>
 </html>

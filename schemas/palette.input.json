@@ -3,8 +3,8 @@
   "properties": {
     "name": {
       "type": "string",
-      "enum": ["gem", "sakura", "celadon", "amber", "mono"],
-      "description": "配色 id：gem 宝石蓝、sakura 樱粉、celadon 青瓷、amber 琥珀金、mono 灰白"
+      "enum": ["gem", "sakura", "celadon", "amber", "mono", "crimson"],
+      "description": "配色 id：gem 宝石蓝、sakura 樱粉、celadon 青瓷、amber 琥珀金、mono 灰白、crimson 绯红"
     }
   },
   "required": ["name"],

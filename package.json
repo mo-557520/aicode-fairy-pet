@@ -1,8 +1,8 @@
 {
-  "name": "dsh-fairy",
+  "name": "aicode-miyou-pet",
   "private": true,
   "version": "0.1.0",
-  "description": "Build tooling for the mo-557.aicode-fairy-pet AiCode plugin",
+  "description": "Build tooling for the mo-557.aicode-miyou-pet AiCode plugin",
   "scripts": {
     "build": "node build.mjs"
   },

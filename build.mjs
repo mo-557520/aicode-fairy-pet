@@ -7,6 +7,7 @@ await build({
   platform: 'node',
   format: 'cjs',
   target: 'node18',
+  charset: 'utf8',
   legalComments: 'none',
   logLevel: 'info'
 });
