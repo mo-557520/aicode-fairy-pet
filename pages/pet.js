@@ -4,7 +4,7 @@
   // 内容基准 156×140；窗口基准 204×196（四周留白给倾斜与发光扩散，避免外框被窗口切掉）
   var BASE = { width: 156, height: 140 };
   var WIN_BASE = { width: 204, height: 196 };
-  var VERSION = '0.13.0';
+  var VERSION = '0.13.1';
 
   var wrap = document.getElementById('wrap');
   var root = document.getElementById('fairy');
@@ -193,9 +193,9 @@
 
   // 派蒙动画资源：休眠用闭眼帧，关闭披风摆动用静止帧
   function paimonArtSrc() {
-    if (root.classList.contains('is-sleeping')) return './paimon-sleep.svg?v=0.13.0';
-    if (state.cape && state.cape.enabled === false) return './paimon-still.svg?v=0.13.0';
-    return './paimon-anim.svg?v=0.13.0';
+    if (root.classList.contains('is-sleeping')) return './paimon-sleep.svg?v=0.13.1';
+    if (state.cape && state.cape.enabled === false) return './paimon-still.svg?v=0.13.1';
+    return './paimon-anim.svg?v=0.13.1';
   }
 
   function applyPaimonArt() {

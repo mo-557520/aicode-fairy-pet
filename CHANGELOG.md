@@ -1,6 +1,13 @@
 # 更新日志
 
-此前版本见 [GitHub Releases](https://github.com/mo-557520/aicode-fairy-pet/releases)。
+此前版本见 [GitHub Releases](https://github.com/mo-557520/aicode-miyou-pet/releases)。
+
+## 0.13.1
+
+### 调整
+
+- GitHub 仓库更名为 `aicode-miyou-pet`，插件 `repository`、README/CHANGELOG 链接与安装包同步更新。
+- 重新打包 0.13.1，商店索引使用新仓库地址与 `mo-557.aicode-miyou-pet_0.13.1.zip` 资产。
 
 ## 0.13.0
 
